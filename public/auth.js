@@ -1,0 +1,23 @@
+const $=id=>document.getElementById(id);
+let inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite"),inviteLink="";
+if(inviteToken)history.replaceState(null,"",location.pathname+location.search);
+async function api(path,body){const r=await fetch("/api/auth/"+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||"Anfrage fehlgeschlagen.");return d;}
+function status(msg){$("auth-status").textContent=msg;}
+function run(fn){return async e=>{e?.preventDefault();try{await fn();}catch(err){status(err.message);}};}
+async function register(add=false){if(!PublicKeyCredential.parseCreationOptionsFromJSON)throw Error("Dieser Browser unterstützt den benötigten Passkey-Standard noch nicht.");const {id,options}=await api(add?"add-key-options":"registration-options",add?{}:{token:inviteToken});const credential=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)});await api(add?"add-key-verify":"registration-verify",{id,response:credential.toJSON()});inviteToken=null;await refresh();}
+async function refresh(){const {user}=await api("me");$("private").hidden=!user;$("login").hidden=!!user||!!inviteToken;$("invite").hidden=!!user||!inviteToken;$("admin").hidden=user?.role!=="admin";status("");if(user){$("identity").textContent=user.name+" · "+user.email;if(user.role==="admin")await list();}else if(inviteToken){const u=await api("invite-info",{token:inviteToken});$("invite-details").textContent=u.name+" · "+u.email;}}
+function action(parent,label,fn){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=label;b.addEventListener("click",run(fn));parent.append(b);}
+async function list(){const {users}=await api("users",{});const root=$("account-list");root.replaceChildren();const count=users.filter(u=>u.active&&u.role==="admin"&&u.keys>0).length;for(const u of users){const row=document.createElement("article"),title=document.createElement("strong"),buttons=document.createElement("div");title.textContent=u.name+" · "+u.email+" · "+u.role+" · "+(u.active?"aktiv":"inaktiv")+" · "+u.keys+" Passkey(s)";buttons.className="account-row";row.append(title,buttons);root.append(row);const change=async(p,data)=>{await api(p,{userId:u.id,...data});$("invite-output").hidden=true;await refresh();};
+action(buttons,"Einladung",async()=>{const r=await api("issue-invite",{userId:u.id});inviteLink=r.link;$("qr").src=r.qr;$("invite-link").href=r.link;$("invite-output").hidden=false;});
+action(buttons,"Einladung widerrufen",()=>change("revoke-invite",{}));
+action(buttons,"Bearbeiten",async()=>{const name=prompt("Name",u.name);if(name===null)return;const email=prompt("E-Mail",u.email);if(email===null)return;await change("edit-user",{name,email});});
+const locked=count===1&&u.active&&u.role==="admin"&&u.keys>0;
+if(locked){const p=document.createElement("p");p.textContent="Letzter funktionsfähiger Administrator · geschützt";row.append(p);}
+else{action(buttons,u.active?"Deaktivieren":"Aktivieren",()=>change("update-user",{role:u.role,active:!u.active}));action(buttons,u.role==="admin"?"Benutzerrolle":"Adminrolle",()=>change("update-user",{role:u.role==="admin"?"user":"admin",active:!!u.active}));action(buttons,"Passkeys zurücksetzen",async()=>{if(confirm("Alle Passkeys dieses Kontos entfernen?"))await change("reset-keys",{});});action(buttons,"Löschen",async()=>{if(confirm("Benutzer löschen?"))await change("delete-user",{});});}
+}}
+$("login-button").addEventListener("click",run(async()=>{if(!PublicKeyCredential.parseRequestOptionsFromJSON)throw Error("Browser unterstützt Passkeys nicht.");const {id,options}=await api("login-options",{email:$("email").value});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});await api("login-verify",{id,response:c.toJSON()});await refresh();}));
+$("register-button").addEventListener("click",run(()=>register()));$("add-key").addEventListener("click",run(()=>register(true)));
+$("logout").addEventListener("click",run(async()=>{await api("logout",{});location.reload();}));
+$("new-user").addEventListener("submit",run(async()=>{await api("create-user",{name:$("new-name").value,email:$("new-email").value,role:$("new-role").value});$("new-user").reset();await list();}));
+$("copy-invite").addEventListener("click",run(async()=>{await navigator.clipboard.writeText(inviteLink);status("Einladungslink kopiert.");}));
+run(refresh)();

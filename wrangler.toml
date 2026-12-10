@@ -2,7 +2,12 @@ name = "radweg-frei"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
+compatibility_flags = ["nodejs_compat"]
+[vars]
+APP_ORIGIN = "https://radweg.stein.fun"
 [assets]
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
+
+# Add [[d1_databases]] binding DB with actual database_id before running.

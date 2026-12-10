@@ -5,6 +5,14 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check public/app.js && node --check public/core.js && node --check src/worker.js"
+    "check": "node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js",
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "13.3.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "wrangler": "4.50.0"
   }
 }
