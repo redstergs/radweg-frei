@@ -15,3 +15,8 @@ binding = "DB"
 database_name = "radweg-frei-db"
 database_id = "c3e9cb62-3d2a-40f3-bb6a-6443b8badc7e"
 migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "radweg-frei-media"
+jurisdiction = "eu"
