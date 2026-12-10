@@ -1,0 +1,12 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE COLLATE NOCASE,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('admin','user')),active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)));
+CREATE TABLE credentials(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,public_key TEXT NOT NULL,counter INTEGER NOT NULL,transports TEXT NOT NULL DEFAULT '[]');
+CREATE TABLE invitations(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
+CREATE UNIQUE INDEX one_invite ON invitations(user_id);
+CREATE TABLE challenges(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,challenge TEXT NOT NULL,invite_hash TEXT,expires INTEGER NOT NULL);
+CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
+CREATE VIEW usable_admins AS SELECT id FROM users WHERE active=1 AND role='admin' AND EXISTS(SELECT 1 FROM credentials WHERE user_id=users.id);
+CREATE TRIGGER protect_admin_update BEFORE UPDATE OF role,active ON users WHEN OLD.id IN (SELECT id FROM usable_admins) AND (NEW.active=0 OR NEW.role!='admin') AND (SELECT count(*) FROM usable_admins)=1 BEGIN SELECT RAISE(ABORT,'LAST_ADMIN'); END;
+CREATE TRIGGER protect_admin_delete BEFORE DELETE ON users WHEN OLD.id IN (SELECT id FROM usable_admins) AND (SELECT count(*) FROM usable_admins)=1 BEGIN SELECT RAISE(ABORT,'LAST_ADMIN'); END;
+CREATE TRIGGER protect_admin_key BEFORE DELETE ON credentials WHEN OLD.user_id IN (SELECT id FROM usable_admins) AND (SELECT count(*) FROM credentials WHERE user_id=OLD.user_id)=1 AND (SELECT count(*) FROM usable_admins)=1 BEGIN SELECT RAISE(ABORT,'LAST_ADMIN'); END;
+CREATE TRIGGER revoke_disabled_sessions AFTER UPDATE OF active ON users WHEN NEW.active=0 BEGIN DELETE FROM sessions WHERE user_id=NEW.id; DELETE FROM invitations WHERE user_id=NEW.id; DELETE FROM challenges WHERE user_id=NEW.id; END;

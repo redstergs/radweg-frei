@@ -1,0 +1,22 @@
+name = "radweg-frei"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+compatibility_flags = ["nodejs_compat"]
+[vars]
+APP_ORIGIN = "https://radweg.stein.fun"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "radweg-frei-db"
+database_id = "c3e9cb62-3d2a-40f3-bb6a-6443b8badc7e"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "radweg-frei-media"
+jurisdiction = "eu"
