@@ -10,4 +10,8 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
 
-# Add [[d1_databases]] binding DB with actual database_id before running.
+[[d1_databases]]
+binding = "DB"
+database_name = "radweg-frei-db"
+database_id = "c3e9cb62-3d2a-40f3-bb6a-6443b8badc7e"
+migrations_dir = "migrations"
