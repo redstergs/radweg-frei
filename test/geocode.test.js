@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {reverseVienna,viennaAddress} from "../src/geocode.js";
+test("Vienna address formatting",()=>assert.deepEqual(viennaAddress({features:[{properties:{Adresse:"Testgasse 1",PostalCode:1100}}]}),{address:"Testgasse 1, 1100 Wien",source:"Stadt Wien - data.wien.gv.at"}));
+test("coordinates sent longitude first",async()=>{const result=await reverseVienna(48.2,16.4,async url=>{assert.equal(url.searchParams.get("location"),"16.4,48.2");assert.equal(url.searchParams.get("crs"),"EPSG:4326");return Response.json({features:[]});});assert.equal(result,null);});
+test("outside Vienna does not call provider",async()=>assert.equal(await reverseVienna(47,15,()=>{throw Error("unexpected");}),null));
