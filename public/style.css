@@ -6,3 +6,4 @@
 .draft-row{display:flex;align-items:center;gap:8px}.draft-row button:first-child{flex:1}.draft-row .danger{width:auto}.danger{color:#b42318!important;border-color:#b42318!important}.address-matches button{text-align:left}
 .address-matches:empty{display:none}.address-matches{border:1px solid var(--border);border-radius:10px;padding:4px;max-height:230px;overflow:auto}.address-matches button{margin:2px 0;text-align:left;border:0}
 #recognition-status{display:block;margin:8px 0}
+.incident-option{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px}.incident-option input{width:auto;flex:none}.map-locate{align-self:flex-end;width:44px;min-height:44px;font-size:24px;padding:0}
