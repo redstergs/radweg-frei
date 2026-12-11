@@ -1,16 +1,18 @@
 {
   "name": "radweg-frei",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js && node --check src/reports.js && node --check public/sw.js && node --check public/metadata.js && node --check public/session.js && node --check public/main.js",
-    "dev": "wrangler dev"
+    "check": "npm run prepare-assets && node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js && node --check src/reports.js && node --check public/sw.js && node --check public/metadata.js && node --check public/session.js && node --check public/main.js",
+    "dev": "npm run prepare-assets && wrangler dev",
+    "prepare-assets": "node scripts/prepare-assets.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "13.3.0",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "leaflet": "1.9.4"
   },
   "devDependencies": {
     "wrangler": "4.50.0"
