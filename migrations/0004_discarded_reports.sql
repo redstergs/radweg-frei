@@ -1,0 +1,1 @@
+CREATE TABLE discarded_reports(id TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(id,user_id));
