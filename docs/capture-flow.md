@@ -1,0 +1,2 @@
+# Capture flow
+First implementation of navigation, camera/gallery, share target, local IndexedDB and authenticated D1/R2 draft endpoints. Not ready for real evidence: EXIF, map, redaction, send, robust offline account isolation and multi-device conflict handling still need implementation and testing. Offline cold start not supported; no sent records yet. Existing admin controls retained. Do not deploy until security and browser integration review.

@@ -1,8 +1,10 @@
+import { reports } from "./reports.js";
 import { auth } from "./auth.js";
 export default { async fetch(request, env) {
   const url = new URL(request.url);
   // No report data is accepted by this prototype. Production must add authentication.
   if (url.pathname === "/health") return Response.json({status:"ok",stage:"prototype"});
+  if (url.pathname.startsWith("/api/reports/")) return reports(request,env);
   if (url.pathname.startsWith("/api/auth/")) return auth(request,env);
   if (url.pathname.startsWith("/api/")) return Response.json({error:"Not implemented"},{status:501});
   if (!["GET","HEAD"].includes(request.method)) return new Response("Method not allowed",{status:405});
