@@ -108,7 +108,7 @@ function editor(root,id){
  }
  for(const [,b] of controls)b.setAttribute("aria-pressed","false");
  const undo=button(row,"↶ Rückgängig",()=>{const previous=history.pop();if(!previous)return;masks=previous.masks;crop=previous.crop;commit();});undo.className="secondary";undo.disabled=!history.length;
- const zoomLabel=el("label","Zoom",item),slider=el("input","",zoomLabel);slider.type="range";slider.min="1";slider.max="4";slider.step=".05";
+ const zoomLabel=el("label","Zoom",item),slider=el("input","",zoomLabel);zoomLabel.className="editor-zoom";slider.type="range";slider.min="1";slider.max="4";slider.step=".05";
  const hint=el("small","Der sichtbare Bildausschnitt wird mit Fertig übernommen.",item);
  function remember(){history.push({masks:structuredClone(masks),crop:{...crop}});if(history.length>30)history.shift();}
  function draw(){if(!base)return;const all=temporary?[...masks,temporary]:masks;paintPhoto(canvas,base,all,crop);slider.value=String(1/Math.max(crop.w,crop.h));hint.textContent=mode==="hand"?"Mit einem Finger verschieben, mit zwei Fingern zoomen. Der sichtbare Ausschnitt wird übernommen.":mode==="pixel"?"Bereich aufziehen. Erneut auf Verpixeln tippen, um das Werkzeug auszuschalten. Für sichere Anonymisierung besser abdecken.":"Bereich aufziehen, um ihn abzudecken. Erneut auf Abdecken tippen, um das Werkzeug auszuschalten.";}

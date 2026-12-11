@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+test("zoom control has dedicated inset and touch target",()=>{const css=readFileSync(new URL("../public/style.css",import.meta.url),"utf8"),app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");assert.match(app,/zoomLabel.className="editor-zoom"/);assert.match(css,/\.photo-dialog \.editor-zoom\{margin-inline:32px\}/);assert.match(css,/\.editor-zoom input\[type=range\]\{[^}]*min-height:44px/);});
