@@ -1,3 +1,4 @@
+import {FULL,rectangle,normalizedRect,moveCrop,paintPhoto,pointInCrop} from "./photo-editor.js";
 import {session} from "./session.js";
 import {composeReport,incidentOptions,incidentDescription,outsideViennaBounds} from "./core.js";
 import {readPhotoMetadata,viennaTime} from "./metadata.js";
@@ -39,7 +40,7 @@ if(step===0){photos(root);const address=el("p",record.data.address||"",root);add
 if(step===1){field(root,"Tatzeit (Wien)","date","datetime-local");const addressInput=field(root,"Tatort","address");if(record.data.dateSource==="EXIF")el("small","Aufnahmezeit aus EXIF – bitte bestätigen.",root);button(root,"Aktuelle Uhrzeit übernehmen",async()=>{record.data.date=viennaTime();record.data.dateSource="manuell";await save();render();});map(root,addressInput);}
 if(step===2){field(root,"Kennzeichen","plate");field(root,"Automarke","make");field(root,"Modell (optional)","model");field(root,"Farbe (optional)","color");const status=el("small","",root);status.id="recognition-status";status.setAttribute("role","status");button(root,"Fahrzeug erneut erkennen",()=>recognize(record,true)).className="secondary";renderRecognition(record);}
 if(step===3){const r=record,d=r.data;d.incidentOptions??=[];d.incidentExtra??=d.description||"";el("small","Wie wurdest du behindert?",root);const preview=el("p","");const update=()=>{d.description=incidentDescription(d.incidentOptions,d.incidentExtra);preview.textContent=d.description||"Noch keine Beschreibung eingegeben.";save(r).catch(error);};for(const [i,label] of incidentOptions.entries()){const l=el("label","",root);l.className="incident-option";const c=el("input","",l);c.type="checkbox";c.checked=d.incidentOptions.includes(i);l.append(document.createTextNode(label));c.onchange=()=>{d.incidentOptions=d.incidentOptions.filter(x=>x!==i);if(c.checked)d.incidentOptions.push(i);update();};}const l=el("label","Ergänzende Beschreibung (optional)",root),t=el("textarea","",l);t.value=d.incidentExtra;t.rows=4;t.oninput=()=>{d.incidentExtra=t.value;update();};el("small","Automatisch erzeugter Meldungstext",root);root.append(preview);preview.textContent=incidentDescription(d.incidentOptions,d.incidentExtra)||"Noch keine Beschreibung eingegeben.";}
-if(step===4){for(const id of record.data.photos)editor(root,id);const l=el("label","",root),c=el("input","",l);c.type="checkbox";c.checked=!!record.data.privacyChecked;l.append(" Personen und fremde Kennzeichen geprüft");c.onchange=()=>{record.data.privacyChecked=c.checked;save().catch(error);};}
+if(step===4){for(const id of record.data.photos)editor(root,id);const l=el("label","",root),c=el("input","",l);c.type="checkbox";c.checked=!!record.data.privacyChecked;c.dataset.privacyCheck="1";l.append(" Personen und fremde Kennzeichen geprüft");c.onchange=()=>{record.data.privacyChecked=c.checked;save().catch(error);};}
 if(step===5){try{const m=composeReport(record.data);el("pre",m.subject+"\n\n"+m.body,root);}catch(e){el("p",e.message,root);}for(const id of Object.values(record.data.exports||{})){const img=el("img","",root);img.className="photo-preview";img.alt="Anonymisiertes Versandbild";img.src=photoURL(id);}el("p","Versand noch nicht eingerichtet. Entwurf bleibt gespeichert.",root);button(root,"Zurück zur Startseite",home);}}
 async function shared(){const id=new URLSearchParams(location.search).get("shared");if(!id)return;const db=await dbOpen("radweg-share","inbox");try{const files=await new Promise((ok,no)=>{const r=db.transaction("inbox").objectStore("inbox").get(id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});if(files?.length){await capture(files);await new Promise((ok,no)=>{const t=db.transaction("inbox","readwrite");t.objectStore("inbox").delete(id);t.oncomplete=ok;t.onerror=()=>no(t.error);});}history.replaceState(null,"",location.pathname);}finally{db.close();}}
 session.subscribe(async account=>{user=account;if(!user){record=null;records=[];for(const url of urls)URL.revokeObjectURL(url);urls=[];$("step-body").replaceChildren();$("record-list").replaceChildren();return;}$("admin-button").hidden=user.role!=="admin";$("profile").textContent=user.name+" · "+user.email;try{await home();await shared();if(navigator.onLine)retry().catch(error);}catch(e){error(e);}});
@@ -82,28 +83,43 @@ function map(root,addressInput){
  el("small","Adressabfrage: Stadt Wien – data.wien.gv.at.",root);
 }
 function editor(root,id){
- const item=el("div","",root),canvas=el("canvas","",item),ctx=canvas.getContext("2d");let base=null,start=null,masks=[...(record.data.masks?.[id]||[])],mode="pixel";const im=new Image();im.onload=()=>{base=im;const s=Math.min(1,1800/Math.max(im.width,im.height));canvas.width=Math.max(1,Math.round(im.width*s));canvas.height=Math.max(1,Math.round(im.height*s));draw();};im.src=photoURL(id);
- function draw(){if(!base)return;ctx.drawImage(base,0,0,canvas.width,canvas.height);for(const m of masks){const x=Math.floor(m.x*canvas.width),y=Math.floor(m.y*canvas.height),w=Math.ceil(m.w*canvas.width),h=Math.ceil(m.h*canvas.height);if(w<1||h<1)continue;if(m.mode==="black"){ctx.fillStyle="#000";ctx.fillRect(x,y,w,h);}else{const tiny=document.createElement("canvas");tiny.width=Math.max(1,Math.floor(w/28));tiny.height=Math.max(1,Math.floor(h/28));tiny.getContext("2d").drawImage(canvas,x,y,w,h,0,0,tiny.width,tiny.height);ctx.imageSmoothingEnabled=false;ctx.drawImage(tiny,x,y,w,h);ctx.imageSmoothingEnabled=true;}}}
- function pt(e){const r=canvas.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))};}
- function changed(){record.data.masks??={};record.data.masks[id]=masks;record.data.privacyChecked=false;record.data.exports={};const checkbox=root.querySelector("input[type=checkbox]");if(checkbox)checkbox.checked=false;save().catch(error);draw();}
- canvas.onpointerdown=e=>{if(!base)return;start=pt(e);canvas.setPointerCapture(e.pointerId);};canvas.onpointerup=e=>{if(!start)return;const p=pt(e);masks.push({x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y),mode});start=null;changed();};canvas.onpointercancel=()=>{start=null;};
- const row=el("div","",item);row.className="step-actions";button(row,"Verpixeln",()=>{mode="pixel";});button(row,"Abdecken",()=>{mode="black";});button(row,"Rückgängig",()=>{masks.pop();changed();});el("small","Für sichere Anonymisierung vollständig abdecken.",item);
+ const r=record,d=r.data,item=el("div","",root);item.className="photo-editor";
+ const viewport=el("div","",item);viewport.className="photo-editor-viewport";
+ const canvas=el("canvas","",viewport);canvas.setAttribute("aria-label","Foto bearbeiten");
+ let base=null,mode="crop",zoom=1,drag=null,temporary=null,frame=0;
+ let masks=structuredClone(d.masks?.[id]||[]),crop=normalizedRect(d.crops?.[id])||{...FULL},history=structuredClone(d.photoUndo?.[id]||[]);
+ const im=new Image();
+ const row=el("div","",item);row.className="photo-editor-tools";
+ const controls=[];
+ for(const [key,label] of [["crop","Zuschneiden"],["pixel","Verpixeln"],["cover","Abdecken"]]){
+  const b=button(row,label,()=>{mode=key;drag=null;temporary=null;controls.forEach(([k,x])=>x.setAttribute("aria-pressed",String(k===mode)));draw();});b.className="secondary";controls.push([key,b]);
+ }
+ controls[0][1].setAttribute("aria-pressed","true");for(const [,b] of controls.slice(1))b.setAttribute("aria-pressed","false");
+ const undo=button(row,"Rückgängig",()=>{const previous=history.pop();if(!previous)return;masks=previous.masks;crop=previous.crop;commit(false);});undo.className="secondary";undo.disabled=!history.length;
+ const zoomLabel=el("label","Zoom",item),slider=el("input","",zoomLabel);slider.type="range";slider.min="1";slider.max="4";slider.step=".25";slider.value="1";slider.oninput=()=>{zoom=Number(slider.value);canvas.style.width=zoom*100+"%";};
+ const hint=el("small","Ausschnitt aufziehen oder gelbe Ecken verschieben. Danach Verpixeln oder Abdecken wählen.",item);
+ const reset=button(item,"Gesamtes Bild wiederherstellen",()=>{remember();crop={...FULL};commit();});reset.className="secondary";
+ const done=button(item,"Ausschnitt übernehmen",()=>{mode="cover";controls.forEach(([k,x])=>x.setAttribute("aria-pressed",String(k===mode)));draw();});done.className="secondary";
+ function remember(){history.push({masks:structuredClone(masks),crop:{...crop}});if(history.length>30)history.shift();}
+ function draw(){if(!base)return;const currentCrop=mode==="crop"?(temporary?.crop||crop):crop;const all=temporary?.mask?[...masks,temporary.mask]:masks;paintPhoto(canvas,base,all,currentCrop,{overlay:mode==="crop",outline:mode==="crop"});canvas.style.width=zoom*100+"%";hint.textContent=mode==="crop"?"Ausschnitt aufziehen oder gelbe Ecken verschieben.":mode==="pixel"?"Bereich aufziehen. Für sichere Anonymisierung besser vollständig abdecken.":"Bereich aufziehen, um ihn vollständig hellgrau abzudecken.";done.hidden=mode!=="crop";reset.hidden=mode!=="crop";}
+ function redraw(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw();});}
+ function commit(){if(record!==r||step!==4)return;d.masks??={};d.crops??={};d.photoUndo??={};d.masks[id]=structuredClone(masks);d.crops[id]={...crop};d.photoUndo[id]=structuredClone(history);d.privacyChecked=false;d.exports={};const checkbox=root.querySelector("input[data-privacy-check]");if(checkbox)checkbox.checked=false;undo.disabled=!history.length;save(r).catch(error);draw();}
+ function pt(e){const bounds=canvas.getBoundingClientRect();const p={x:Math.max(0,Math.min(1,(e.clientX-bounds.left)/bounds.width)),y:Math.max(0,Math.min(1,(e.clientY-bounds.top)/bounds.height))};return mode==="crop"?p:pointInCrop(p,crop);}
+ function corner(p){const bounds=canvas.getBoundingClientRect();const dx=22/bounds.width,dy=22/bounds.height;for(const [k,x,y] of [["nw",crop.x,crop.y],["ne",crop.x+crop.w,crop.y],["sw",crop.x,crop.y+crop.h],["se",crop.x+crop.w,crop.y+crop.h]])if(Math.abs(p.x-x)<=dx&&Math.abs(p.y-y)<=dy)return k;return null;}
+ function update(e){if(!drag||drag.pointer!==e.pointerId)return;const p=pt(e);if(mode==="crop")temporary={crop:drag.corner?moveCrop(drag.corner,drag.crop,p):rectangle(drag.start,p)};else temporary={mask:{...rectangle(drag.start,p),mode}};redraw();}
+ canvas.onpointerdown=e=>{if(!base||drag||record!==r||step!==4)return;e.preventDefault();const p=pt(e);drag={pointer:e.pointerId,start:p,corner:mode==="crop"?corner(p):null,crop:{...crop}};canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointermove=update;
+ canvas.onpointerup=e=>{if(!drag||drag.pointer!==e.pointerId)return;update(e);const q=temporary?.crop||temporary?.mask;drag=null;const next=temporary;temporary=null;if(!q||q.w<.002||q.h<.002||(next.crop&&(q.w<.02||q.h<.02))){draw();return;}remember();if(next.crop)crop=q;else masks.push(q);commit();};
+ canvas.onpointercancel=()=>{drag=null;temporary=null;draw();};canvas.onlostpointercapture=()=>{if(drag){drag=null;temporary=null;draw();}};
+ im.onload=()=>{if(record!==r||step!==4)return;base=im;draw();};im.onerror=()=>{hint.textContent="Foto konnte nicht geladen werden.";};im.src=photoURL(id);
 }
-
 async function buildExports(r){
  const outputs={},pending=[];
  for(const id of r.data.photos){
   const source=r.pending.find(p=>p.id===id)?.file||await (async()=>{const response=await fetch("/api/reports/"+r.id+"/"+id,{headers:{"X-Radweg-Owner":r.owner}});if(!response.ok)throw Error("Originalfoto nicht verfügbar.");return response.blob();})();
   const bitmap=await createImageBitmap(source);
   try{
-   const canvas=document.createElement("canvas"),scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-   const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-   for(const mask of r.data.masks?.[id]||[]){
-    const x=Math.floor(mask.x*canvas.width),y=Math.floor(mask.y*canvas.height),w=Math.ceil((mask.x+mask.w)*canvas.width)-x,h=Math.ceil((mask.y+mask.h)*canvas.height)-y;
-    if(w<1||h<1)continue;
-    // Export deliberately uses opaque masks even when the editor uses pixelation.
-    ctx.fillStyle="#000";ctx.fillRect(x,y,w,h);
-   }
+   const canvas=document.createElement("canvas");paintPhoto(canvas,bitmap,r.data.masks?.[id]||[],normalizedRect(r.data.crops?.[id])||FULL);
    const blob=await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error("Bildexport fehlgeschlagen.")),"image/jpeg",.88));
    const eid=crypto.randomUUID();outputs[id]=eid;pending.push({id:eid,file:blob});
   }finally{bitmap.close();}
