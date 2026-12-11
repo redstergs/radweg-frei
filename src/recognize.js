@@ -21,7 +21,9 @@ export function proseVehicle(response){
  // Avoid assigning a registration to the wrong vehicle in ambiguous descriptions.
  if(/\b(?:multiple vehicles|two vehicles|several vehicles|not sure|uncertain|possibly|appears to be|might be|cannot identify|can't identify)\b/i.test(text))return null;
  const matches=[...text.matchAll(/\b(?:registration(?: plate)?(?: number)?|licen[cs]e plate(?: number)?|number plate|kennzeichen)\s*(?:is\s+|[:=]\s*)?["“']([A-Z0-9ÄÖÜ][A-Z0-9ÄÖÜ : -]{1,18})["”']/gi)];
- const plates=[...new Set(matches.map(m=>m[1].toUpperCase().replace(/[: -]+/g," ").trim()))];
+ // Unquoted plates must have a clear label, a bounded registration pattern, and a sentence boundary.
+ const unquoted=[...text.matchAll(/\b(?:registration(?: plate)?(?: number)?|licen[cs]e plate(?: number)?|number plate|kennzeichen)\s*(?:is\s+|of\s+|[:=]\s*)?([A-ZÄÖÜ]{1,3}[: -]\s*(?:\d{1,6}\s*[A-Z]{1,5}|[A-Z]{1,5}\s*\d{1,6}))(?=\s*(?:[.,;!?]|$))/g)];
+ const plates=[...new Set([...matches,...unquoted].map(m=>m[1].toUpperCase().replace(/[: -]+/g," ").trim()))];
  if(plates.length>1)return null;
  const brands=["Mercedes-Benz","Volkswagen","Land Rover","Alfa Romeo","Range Rover","Škoda","Skoda","BMW","Audi","Ford","Toyota","Renault","Peugeot","Citroën","Citroen","Fiat","Opel","Hyundai","Kia","Nissan","Honda","Mazda","Volvo","Tesla","Dacia","Seat","Cupra","Suzuki","Mitsubishi","Porsche","MAN","Iveco","Scania","VW"];
  const escaped=brands.join("|");
