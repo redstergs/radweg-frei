@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js && node --check src/reports.js && node --check public/sw.js",
+    "check": "node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js && node --check src/reports.js && node --check public/sw.js && node --check public/metadata.js",
     "dev": "wrangler dev"
   },
   "dependencies": {
