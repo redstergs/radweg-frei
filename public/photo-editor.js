@@ -41,3 +41,5 @@ export function zoomCrop(crop,scale,focus={x:.5,y:.5},destination=focus){
  return {x:bound(q.x+q.w*clamp(focus.x)-w*clamp(destination.x),w),y:bound(q.y+q.h*clamp(focus.y)-h*clamp(destination.y),h),w,h};
 }
 export function panCrop(crop,dx,dy){const q=normalizedRect(crop)||FULL;return {...q,x:Math.max(0,Math.min(1-q.w,q.x-dx*q.w)),y:Math.max(0,Math.min(1-q.h,q.y-dy*q.h))};}
+
+export function toggleMaskTool(current,selected){if(!["pixel","cover"].includes(selected))return current;return current===selected?"hand":selected;}
