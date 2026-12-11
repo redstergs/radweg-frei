@@ -11,3 +11,25 @@ export async function reverseVienna(lat,lon,fetcher=fetch){
  let data=await response.json();if(typeof data==="string")data=JSON.parse(data);
  return viennaAddress(data);
 }
+
+export function viennaCandidates(result){
+ const out=[],seen=new Set();
+ for(const feature of result?.features||[]){
+  const p=feature?.properties,coords=feature?.geometry?.coordinates;
+  if(feature?.geometry?.type!=="Point"||!Array.isArray(coords)||!p)continue;
+  const [lon,lat]=coords;
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<48.10||lat>48.35||lon<16.15||lon>16.60)continue;
+  const address=viennaAddress({features:[feature]})?.address;
+  if(!address||seen.has(address+"|"+lat+"|"+lon))continue;
+  seen.add(address+"|"+lat+"|"+lon);out.push({address,lat,lon});
+  if(out.length===8)break;
+ }return out;
+}
+export async function searchVienna(address,fetcher=fetch){
+ const url=new URL("https://data.wien.gv.at/daten/OGDAddressService.svc/GetAddressInfo");
+ url.searchParams.set("Address",address.trim());url.searchParams.set("crs","EPSG:4326");
+ const response=await fetcher(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error("Adressdienst nicht erreichbar");
+ let data=await response.json();if(typeof data==="string")data=JSON.parse(data);
+ return viennaCandidates(data);
+}
