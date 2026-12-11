@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {recognizeVehicle,previewResponse} from "../src/recognize.js";
+test("raw response only on explicit debug",async()=>{const ai={run:async()=>({response:"sample response"})},bytes=Uint8Array.from([255,216,255,217]);assert.equal((await recognizeVehicle(ai,bytes)).rawPreview,undefined);assert.equal((await recognizeVehicle(ai,bytes,{debug:true})).rawPreview,'{"response":"sample response"}');});
+test("raw preview bounded",()=>assert.equal(previewResponse({response:"x".repeat(9000)}).length,6000));

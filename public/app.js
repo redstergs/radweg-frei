@@ -1,7 +1,7 @@
 import {session} from "./session.js";
 import {composeReport} from "./core.js";
 import {readPhotoMetadata,viennaTime} from "./metadata.js";
-const $=id=>document.getElementById(id);let user=null,record=null,queue=Promise.resolve(),records=[],step=0,urls=[],activeMap=null;
+const $=id=>document.getElementById(id);let user=null,record=null,queue=Promise.resolve(),records=[],step=0,urls=[],activeMap=null,rawVision=null;
 const steps=["Neuer Vorfall","Tatort und Tatzeit","Fahrzeug","Hergang","Fotos prüfen","Meldung prüfen"];
 const error=e=>{$("flow-status").textContent=e.message||String(e);};
 const run=fn=>async e=>{e?.preventDefault();try{await fn();}catch(e){error(e);}};
@@ -42,7 +42,7 @@ if(step===3)field(root,"Hergang","description","textarea");
 if(step===4){for(const id of record.data.photos)editor(root,id);const l=el("label","",root),c=el("input","",l);c.type="checkbox";c.checked=!!record.data.privacyChecked;l.append(" Personen und fremde Kennzeichen geprüft");c.onchange=()=>{record.data.privacyChecked=c.checked;save().catch(error);};}
 if(step===5){try{const m=composeReport(record.data);el("pre",m.subject+"\n\n"+m.body,root);}catch(e){el("p",e.message,root);}for(const id of Object.values(record.data.exports||{})){const img=el("img","",root);img.className="photo-preview";img.alt="Anonymisiertes Versandbild";img.src=photoURL(id);}el("p","Versand noch nicht eingerichtet. Entwurf bleibt gespeichert.",root);button(root,"Zurück zur Startseite",home);}}
 async function shared(){const id=new URLSearchParams(location.search).get("shared");if(!id)return;const db=await dbOpen("radweg-share","inbox");try{const files=await new Promise((ok,no)=>{const r=db.transaction("inbox").objectStore("inbox").get(id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});if(files?.length){await capture(files);await new Promise((ok,no)=>{const t=db.transaction("inbox","readwrite");t.objectStore("inbox").delete(id);t.oncomplete=ok;t.onerror=()=>no(t.error);});}history.replaceState(null,"",location.pathname);}finally{db.close();}}
-session.subscribe(async account=>{user=account;if(!user){record=null;records=[];for(const url of urls)URL.revokeObjectURL(url);urls=[];$("step-body").replaceChildren();$("record-list").replaceChildren();return;}$("admin-button").hidden=user.role!=="admin";$("profile").textContent=user.name+" · "+user.email;try{await home();await shared();if(navigator.onLine)retry().catch(error);}catch(e){error(e);}});
+session.subscribe(async account=>{user=account;if(!user){rawVision=null;record=null;records=[];for(const url of urls)URL.revokeObjectURL(url);urls=[];$("step-body").replaceChildren();$("record-list").replaceChildren();return;}$("admin-button").hidden=user.role!=="admin";$("profile").textContent=user.name+" · "+user.email;try{await home();await shared();if(navigator.onLine)retry().catch(error);}catch(e){error(e);}});
 $("camera-button").onclick=()=>{if(user?.id)$("camera-input").click();};$("gallery-button").onclick=()=>{if(user?.id)$("gallery-input").click();};for(const id of ["camera-input","gallery-input"])$(id).onchange=run(async()=>{await capture([...$(id).files]);$(id).value="";});
 $("home-button").onclick=run(home);$("menu-button").onclick=()=>page("menu");$("app-settings-button").onclick=()=>{page("app-settings");let toggle=$("ai-toggle");if(!toggle){const l=el("label","",$("app-settings"));toggle=el("input","",l);toggle.id="ai-toggle";toggle.type="checkbox";l.append(" Automatische Fahrzeugerkennung (Cloudflare Workers AI)");toggle.onchange=()=>{if(toggle.checked&&!confirm("Verkleinerte Fotos ohne EXIF-Daten werden zur Erkennung an Cloudflare Workers AI übermittelt. Aktivieren?")){toggle.checked=false;return;}localStorage.setItem("radweg-ai-"+user.id,toggle.checked?"yes":"no");};}toggle.checked=localStorage.getItem("radweg-ai-"+user.id)==="yes";if(user.role==="admin"&&!$("ai-activate")){const link=el("a","Meta-Lizenz und Nutzungsbedingungen",$("app-settings"));link.href="https://developers.cloudflare.com/workers-ai/models/llama-3.2-11b-vision-instruct/";link.target="_blank";link.rel="noopener noreferrer";const b=button($("app-settings"),"KI-Modell freigeben",async()=>{if(!confirm("Ich habe die Meta-Lizenz und Acceptable Use Policy gelesen und akzeptiere diese für dieses Cloudflare-Konto."))return;await api("ai-activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:true})});alert("KI-Modellfreigabe angefragt und erfolgreich beantwortet.");});b.id="ai-activate";const test=button($("app-settings"),"KI-Funktionstest",async()=>{const result=await api("ai-test",{method:"POST"});if(result.ok)alert("KI-Bildanfrage erfolgreich beantwortet.");});test.className="secondary";}};$("user-settings-button").onclick=()=>page("user-settings");$("admin-button").onclick=()=>{if(user?.role==="admin")page("admin-page");};$("open-button").onclick=run(async()=>{await refresh();list(false);});$("history-button").onclick=run(async()=>{await refresh();list(true);});$("close").onclick=run(home);$("back").onclick=run(async()=>{if(step>0)step--;await save();render();});$("next").onclick=run(async()=>{if(step===1&&(!record.data.date||!record.data.address.trim()))throw Error("Tatzeit und Adresse bitte bestätigen.");if(step===2&&!record.data.plate.trim())throw Error("Kennzeichen eingeben.");if(step===2)record.data.vehicleConfirmed=true;if(step===3&&!record.data.description.trim())throw Error("Hergang beschreiben.");if(step===4){if(!record.data.privacyChecked)throw Error("Bitte Fotos auf Datenschutz prüfen.");await buildExports(record);await save();}if(step<5)step++;await save();render();});
 window.addEventListener("online",()=>{if(user)retry().catch(error);});async function retry(){await queue;for(const r of (await local("getAll")).filter(x=>x.owner===user.id&&x.dirty)){if(record?.id===r.id)await sync(record);else await sync(r);}await refresh();}if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(error);
@@ -141,6 +141,10 @@ function renderRecognition(r){
  if(d.stage==="success"){
   for(const [key,label] of [["plate","Kennzeichen"],["make","Automarke"],["vehicle","Fahrzeugtyp"]])el("small",label+": "+(d.recognized?.[key]?"erkannt":"nicht erkannt"),root);
   if(d.format==="unrecognized")el("p","KI hat geantwortet, aber keine auswertbaren Fahrzeugdaten geliefert.",root);
+  if(user?.role==="admin"){
+   if(rawVision?.owner===r.owner&&rawVision?.id===r.id){const details=el("details","",root);el("summary","KI-Rohantwort anzeigen (nur temporär)",details);const pre=el("pre",rawVision.text,details);pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";}
+   button(root,"Diagnose mit KI-Rohantwort",()=>recognize(r,true,true)).className="secondary";
+  }
   const proposed=d.suggestions||{};
   for(const [key,label] of [["plate","Kennzeichen"],["make","Automarke"],["vehicle","Fahrzeugtyp"]]){
    if(!proposed[key]||proposed[key]===r.data[key])continue;
@@ -148,22 +152,23 @@ function renderRecognition(r){
   }
  }
 }
-async function recognize(r,explicit=false){
+async function recognize(r,explicit=false,debug=false){
  if(!r||r.discarding||user?.id!==r.owner||!r.data.photos.length)return;
  if(!navigator.onLine){if(explicit){recognitionStatus(r,{stage:"offline",message:"Bitte Internetverbindung herstellen."});await save(r);}return;}
  if(!explicit&&localStorage.getItem("radweg-ai-"+r.owner)!=="yes")return;
  if(explicit&&localStorage.getItem("radweg-ai-"+r.owner)!=="yes"){if(!confirm("Für die Fahrzeugerkennung wird eine verkleinerte Kopie des Fotos ohne EXIF-Daten an Cloudflare Workers AI übermittelt. Fortfahren?"))return;localStorage.setItem("radweg-ai-"+r.owner,"yes");}
  if(recognitionJobs.has(r.id))return recognitionJobs.get(r.id);
  const job=(async()=>{let stage="Bildvorbereitung";try{
- recognitionStatus(r,{stage:"loading",image:"",message:"",recognized:{},suggestions:{},format:""});
+ rawVision=null;recognitionStatus(r,{stage:"loading",image:"",message:"",recognized:{},suggestions:{},format:""});
  const id=r.data.photos[0];const source=r.pending.find(p=>p.id===id)?.file||await (async()=>{const res=await fetch("/api/reports/"+r.id+"/"+id);if(!res.ok)throw Error("Originalfoto nicht verfügbar (HTTP "+res.status+").");return res.blob();})();
  const bitmap=await createImageBitmap(source);let blob,dimensions;
  try{const c=document.createElement("canvas"),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext("2d");if(!ctx)throw Error("Canvas nicht verfügbar.");ctx.drawImage(bitmap,0,0,c.width,c.height);blob=await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("JPEG-Erstellung fehlgeschlagen.")),"image/jpeg",.88));dimensions=c.width+" × "+c.height;}finally{bitmap.close();}
  if(r.discarding||user?.id!==r.owner)return;
  recognitionStatus(r,{stage:"ready",image:dimensions+" Pixel · "+Math.round(blob.size/1024)+" KB"});
  stage="KI-Anfrage";recognitionStatus(r,{stage:"sending"});
- const result=await api("recognize",{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});
+ const result=await api(debug&&user?.role==="admin"?"recognize?debug=1":"recognize",{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});
  if(r.discarding||user?.id!==r.owner||r.data.photos[0]!==id)return;
+ if(debug&&user?.role==="admin"&&typeof result.rawPreview==="string")rawVision={owner:r.owner,id:r.id,text:result.rawPreview};
  stage="Antwortauswertung";
  const suggestions={};for(const key of ["plate","make","vehicle"]){if(typeof result[key]==="string"&&result[key])suggestions[key]=result[key];}
  const diag=result.diagnostic||{format:Object.keys(suggestions).length?"parsed":"unrecognized",recognized:{plate:!!suggestions.plate,make:!!suggestions.make,vehicle:!!suggestions.vehicle}};
