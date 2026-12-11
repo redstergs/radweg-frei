@@ -7,8 +7,8 @@ compatibility_flags = ["nodejs_compat"]
 APP_ORIGIN = "https://radweg.stein.fun"
 MAIL_MODE = "test"
 SMTP_PORT = "465"
-SMTP_USER = "p@stein.fun"
-MAIL_FROM = "p@stein.fun"
+SMTP_USER = "p@skiandbike.eu"
+MAIL_FROM = "p@skiandbike.eu"
 MAIL_TEST_RECIPIENT = "p@stein.fun"
 [assets]
 directory = "./public"
