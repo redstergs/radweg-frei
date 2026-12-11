@@ -5,6 +5,11 @@ workers_dev = false
 compatibility_flags = ["nodejs_compat"]
 [vars]
 APP_ORIGIN = "https://radweg.stein.fun"
+MAIL_MODE = "test"
+SMTP_PORT = "465"
+SMTP_USER = "p@stein.fun"
+MAIL_FROM = "p@stein.fun"
+MAIL_TEST_RECIPIENT = "p@stein.fun"
 [assets]
 directory = "./public"
 binding = "ASSETS"
