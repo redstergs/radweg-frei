@@ -37,7 +37,7 @@ function photos(parent){for(const id of record.data.photos){const img=el("img","
 function render(){page("wizard");$("step-title").textContent=steps[step];const root=$("step-body");root.replaceChildren();$("back").disabled=step===0;$("next").hidden=step===0||step===5;
 if(step===0){photos(root);const address=el("p",record.data.address||"",root);address.dataset.field="address";if(record.data.date)el("p",record.data.date.replace("T"," · "),root);if(Number.isFinite(record.data.lat)&&Number.isFinite(record.data.lon))el("p","GPS aus Foto: "+record.data.lat.toFixed(5)+", "+record.data.lon.toFixed(5),root);else el("small","Keine GPS-Daten im importierten Foto gefunden.",root);const i=el("input","",root);i.type="file";i.accept="image/*";i.multiple=true;i.hidden=true;i.onchange=run(async()=>{await addPhotos([...i.files]);render();prefillAddress(record).catch(()=>{});});button(root,"Weiteres Foto",()=>i.click());button(root,"Jetzt melden",async()=>{step=1;await save();render();});button(root,"Für später",home);button(root,"Verwerfen",()=>discard(record)).className="secondary danger";}
 if(step===1){field(root,"Tatzeit (Wien)","date","datetime-local");const addressInput=field(root,"Tatort","address");if(record.data.dateSource==="EXIF")el("small","Aufnahmezeit aus EXIF – bitte bestätigen.",root);button(root,"Aktuelle Uhrzeit übernehmen",async()=>{record.data.date=viennaTime();record.data.dateSource="manuell";await save();render();});map(root,addressInput);}
-if(step===2){field(root,"Kennzeichen","plate");field(root,"Automarke","make");el("small","Automatisch erkannte Angaben bitte am Foto überprüfen.",root);button(root,"Fahrzeug erneut erkennen",()=>recognize(record,true)).className="secondary";const status=el("div","",root);status.id="recognition-status";status.setAttribute("role","status");renderRecognition(record);const l=el("label","Fahrzeugtyp",root),s=el("select","",l);for(const v of ["PKW","Taxi","Lieferwagen","LKW","Sonstiges"]){const o=el("option",v,s);o.value=v;}s.dataset.field="vehicle";s.value=record.data.vehicle;s.onchange=()=>{record.data.vehicle=s.value;record.data.manualFields??={};record.data.manualFields.vehicle=true;save().catch(error);};}
+if(step===2){field(root,"Kennzeichen","plate");field(root,"Automarke","make");field(root,"Modell (optional)","model");field(root,"Farbe (optional)","color");el("small","Automatisch erkannte Angaben bitte am Foto überprüfen.",root);button(root,"Fahrzeug erneut erkennen",()=>recognize(record,true)).className="secondary";const status=el("div","",root);status.id="recognition-status";status.setAttribute("role","status");renderRecognition(record);const l=el("label","Fahrzeugtyp",root),s=el("select","",l);for(const v of ["PKW","Taxi","Lieferwagen","LKW","Sonstiges"]){const o=el("option",v,s);o.value=v;}s.dataset.field="vehicle";s.value=record.data.vehicle;s.onchange=()=>{record.data.vehicle=s.value;record.data.manualFields??={};record.data.manualFields.vehicle=true;save().catch(error);};}
 if(step===3)field(root,"Hergang","description","textarea");
 if(step===4){for(const id of record.data.photos)editor(root,id);const l=el("label","",root),c=el("input","",l);c.type="checkbox";c.checked=!!record.data.privacyChecked;l.append(" Personen und fremde Kennzeichen geprüft");c.onchange=()=>{record.data.privacyChecked=c.checked;save().catch(error);};}
 if(step===5){try{const m=composeReport(record.data);el("pre",m.subject+"\n\n"+m.body,root);}catch(e){el("p",e.message,root);}for(const id of Object.values(record.data.exports||{})){const img=el("img","",root);img.className="photo-preview";img.alt="Anonymisiertes Versandbild";img.src=photoURL(id);}el("p","Versand noch nicht eingerichtet. Entwurf bleibt gespeichert.",root);button(root,"Zurück zur Startseite",home);}}
@@ -139,14 +139,14 @@ function renderRecognition(r){
  if(d.image)el("small","Bild: "+d.image,root);
  if(d.message)el("p",d.message,root);
  if(d.stage==="success"){
-  for(const [key,label] of [["plate","Kennzeichen"],["make","Automarke"],["vehicle","Fahrzeugtyp"]])el("small",label+": "+(d.recognized?.[key]?"erkannt":"nicht erkannt"),root);
+  for(const [key,label] of [["plate","Kennzeichen"],["make","Automarke"],["vehicle","Fahrzeugtyp"],["model","Modell"],["color","Farbe"]])el("small",label+": "+(d.recognized?.[key]?"erkannt":"nicht erkannt"),root);
   if(d.format==="unrecognized")el("p","KI hat geantwortet, aber keine auswertbaren Fahrzeugdaten geliefert.",root);
   if(user?.role==="admin"){
    if(rawVision?.owner===r.owner&&rawVision?.id===r.id){const details=el("details","",root);el("summary","KI-Rohantwort anzeigen (nur temporär)",details);const pre=el("pre",rawVision.text,details);pre.style.whiteSpace="pre-wrap";pre.style.overflowWrap="anywhere";}
    button(root,"Diagnose mit KI-Rohantwort",()=>recognize(r,true,true)).className="secondary";
   }
   const proposed=d.suggestions||{};
-  for(const [key,label] of [["plate","Kennzeichen"],["make","Automarke"],["vehicle","Fahrzeugtyp"]]){
+  for(const [key,label] of [["plate","Kennzeichen"],["make","Automarke"],["vehicle","Fahrzeugtyp"],["model","Modell"],["color","Farbe"]]){
    if(!proposed[key]||proposed[key]===r.data[key])continue;
    button(root,label+" übernehmen: "+proposed[key],async()=>{if(record!==r||step!==2)return;r.data[key]=proposed[key];r.data.vehicleConfirmed=false;r.data.manualFields??={};r.data.manualFields[key]=true;await save(r);const input=$("step-body").querySelector('[data-field="'+key+'"]');if(input)input.value=r.data[key];renderRecognition(r);}).className="secondary";
   }
@@ -170,9 +170,9 @@ async function recognize(r,explicit=false,debug=false){
  if(r.discarding||user?.id!==r.owner||r.data.photos[0]!==id)return;
  if(debug&&user?.role==="admin"&&typeof result.rawPreview==="string")rawVision={owner:r.owner,id:r.id,text:result.rawPreview};
  stage="Antwortauswertung";
- const suggestions={};for(const key of ["plate","make","vehicle"]){if(typeof result[key]==="string"&&result[key])suggestions[key]=result[key];}
- const diag=result.diagnostic||{format:Object.keys(suggestions).length?"parsed":"unrecognized",recognized:{plate:!!suggestions.plate,make:!!suggestions.make,vehicle:!!suggestions.vehicle}};
- for(const key of ["plate","make","vehicle"]){if(suggestions[key]&&!r.data.vehicleConfirmed&&!r.data.manualFields?.[key]&&(!r.data[key]||key==="vehicle"&&r.data[key]==="PKW")){r.data[key]=suggestions[key];showPrefill(r,key,suggestions[key]);}}
+ const suggestions={};for(const key of ["plate","make","vehicle","model","color"]){if(typeof result[key]==="string"&&result[key])suggestions[key]=result[key];}
+ const diag=result.diagnostic||{format:Object.keys(suggestions).length?"parsed":"unrecognized",recognized:{plate:!!suggestions.plate,make:!!suggestions.make,vehicle:!!suggestions.vehicle,model:!!suggestions.model,color:!!suggestions.color}};
+ for(const key of ["plate","make","vehicle","model","color"]){if(suggestions[key]&&!r.data.vehicleConfirmed&&!r.data.manualFields?.[key]&&(!r.data[key]||key==="vehicle"&&r.data[key]==="PKW")){r.data[key]=suggestions[key];showPrefill(r,key,suggestions[key]);}}
  recognitionStatus(r,{stage:"success",format:diag.format,recognized:diag.recognized,suggestions,message:Object.keys(suggestions).length?"Bitte erkannte Angaben am Foto prüfen.":"Keine sicheren Fahrzeugangaben erkannt."});
  await save(r);
  }catch(e){if(!r.discarding&&user?.id===r.owner){recognitionStatus(r,{stage:"error",message:stage+": "+(e.message||"Unbekannter Fehler")+(e.status?" (HTTP "+e.status+")":"")});await save(r).catch(error);}}finally{recognitionJobs.delete(r.id);}})();recognitionJobs.set(r.id,job);return job;

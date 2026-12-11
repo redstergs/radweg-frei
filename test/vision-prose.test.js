@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import {parseVehicle,recognizeVehicle} from "../src/recognize.js";import {composeReport} from "../public/core.js";
+test("prose vehicle response regression with synthetic plate",()=>assert.deepEqual(parseVehicle({response:'The target vehicle is a white Volkswagen Transporter, with the registration plate number "W:12345X".'}),{plate:"W 12345X",make:"Volkswagen",model:"Transporter",color:"Weiß",vehicle:"Lieferwagen"}));
+test("ambiguous response never supplies plate",()=>assert.deepEqual(parseVehicle({response:'There are two vehicles, registration plate number "W 123 AB" and registration plate number "W 456 CD".'}),{}));
+test("unquoted uncertain plate not guessed",()=>assert.deepEqual(parseVehicle({response:'The registration plate is possibly W 123 AB.'}),{}));
+test("optional details in report use real line breaks",()=>{const r=composeReport({date:"2026-12-11T09:30",address:"Testgasse 1",plate:"W 123 AB",vehicle:"Lieferwagen",description:"Test",make:"Volkswagen",model:"Transporter",color:"Weiß"});assert.ok(r.body.includes("\nAutomarke: Volkswagen\nModell: Transporter\nFarbe: Weiß"));});
