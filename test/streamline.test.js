@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {composeReport} from "../public/core.js";import {readFileSync} from "node:fs";
+test("report without vehicle category",()=>{const r=composeReport({date:"2026-12-11T09:30",address:"Testgasse 1",plate:"W 123 AB",description:"Test",make:"VW"});assert.ok(r.body.includes("Automarke: VW"));assert.ok(!r.body.includes("Fahrzeugtyp"));});
+test("capture starts prefill and no diagnostic UI",()=>{const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");assert.match(app,/await addPhotos\(files\);startPrefill\(r\);render\(\)/);assert.doesNotMatch(app,/Diagnose mit KI-Rohantwort|KI-Funktionstest|Fahrzeugtyp/);});
