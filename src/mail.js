@@ -1,4 +1,4 @@
-import {composeReport,outsideViennaBounds} from "../public/core.js";
+import {composeReport,outsideViennaBounds,finalMail} from "../public/core.js";
 export const TEST_ADDRESS="p@stein.fun",MAX_MAIL_BYTES=19000000;
 const encoder=new TextEncoder();
 const safeAddress=s=>typeof s==="string"&&/^[A-Za-z0-9.!#$%&'*+/=?^_{}|~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(s)&&s.length<=254;
@@ -17,22 +17,22 @@ export function mailConfig(env){
 function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
 const encoded=s=>"=?UTF-8?B?"+b64(encoder.encode(s))+"?=";
 const lines=s=>s.match(/.{1,76}/g)?.join("\r\n")||"";
-export function makeMessage({from,replyTo,subject,body,attachments=[],id,date=new Date()}){
+export function makeMessage({from,displayName='Radweg frei!',replyTo,subject,body,attachments=[],id,date=new Date()}){
  if(!safeAddress(from)||!safeAddress(replyTo)||!/^[a-z0-9-]{36}$/.test(id))throw Error("Ungültige Maildaten.");
  if(typeof subject!=="string"||subject.length>120||/[\r\n]/.test(subject))throw Error("Ungültiger Betreff.");
  const boundary="radweg-"+id;
- const headers=["From: Radweg frei! <"+from+">","To: "+TEST_ADDRESS,"Reply-To: "+replyTo,"Subject: "+encoded("[TEST] "+subject),"Date: "+date.toUTCString(),"Message-ID: <"+id+"@stein.fun>","MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"'];
+ const headers=["From: "+encoded(String(displayName).slice(0,140))+" <"+from+">","To: "+TEST_ADDRESS,"Reply-To: "+replyTo,"Subject: "+encoded("[TEST] "+subject),"Date: "+date.toUTCString(),"Message-ID: <"+id+"@stein.fun>","MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"'];
  const parts=[headers.join("\r\n"),"", "--"+boundary,"Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",lines(b64(encoder.encode(body)))];
  for(const [i,bytes] of attachments.entries()){if(!(bytes instanceof Uint8Array)||bytes.length<4||bytes[0]!==255||bytes[1]!==216)throw Error("Ungültiges Versandbild.");parts.push("--"+boundary,'Content-Type: image/jpeg; name="Beweisfoto_'+(i+1)+'.jpg"','Content-Disposition: attachment; filename="Beweisfoto_'+(i+1)+'.jpg"',"Content-Transfer-Encoding: base64","",lines(b64(bytes)));}
  parts.push("--"+boundary+"--","");
  const message=parts.join("\r\n");if(encoder.encode(message).length>MAX_MAIL_BYTES)throw Error("E-Mail überschreitet 19 MB.");return message;
 }
-export function validateReport(data){
+export function validateReport(data,name=''){
  if(data.privacyChecked!==true||!Array.isArray(data.photos)||!data.photos.length||data.photos.length>20)throw Error("Fotos und Datenschutzprüfung erforderlich.");
  if(data.addressPending||data.locationEligibility==="outside"||outsideViennaBounds(data.lat,data.lon))throw Error("Tatort außerhalb Wiens oder noch nicht geprüft.");
  if(typeof data.plate!=="string"||!/^[A-ZÄÖÜ0-9][A-ZÄÖÜ0-9 -]{1,14}$/i.test(data.plate.trim())||!/\d/.test(data.plate))throw Error("Genau ein gültiges Kennzeichen erforderlich.");
  const ids=data.photos.map(x=>data.exports?.[x]);if(ids.some(x=>typeof x!=="string"||!/^[a-f0-9-]{36}$/.test(x)||data.photos.includes(x))||new Set(ids).size!==ids.length||Object.keys(data.exports||{}).length!==ids.length)throw Error("Bearbeitete Versandbilder fehlen.");
- return {mail:composeReport(data),ids};
+ return {mail:finalMail(data,name),ids};
 }
 export async function smtpSend(connect,config,message){
  let socket,reader,writer,buffer="",phase="TLS-Verbindung",accepted=false,timer;

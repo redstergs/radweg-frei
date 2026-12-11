@@ -9,3 +9,14 @@ export function composeReport({date,address,plate,description,make,model,color})
 export const incidentOptions=Object.freeze(["Ich musste auf die Fahrbahn ausweichen.","Ich musste anhalten.","Ich musste absteigen."]);
 export function incidentDescription(selected=[],extra=""){return [...incidentOptions.filter((_,i)=>selected.includes(i)),String(extra||"").trim()].filter(Boolean).join(" ");}
 export function outsideViennaBounds(lat,lon){return Number.isFinite(lat)&&Number.isFinite(lon)&&(lat<48.10||lat>48.35||lon<16.15||lon>16.60);}
+
+export const FLOW=[0,4,2,1,3,5];
+export function adjacentStep(step,delta){return FLOW[Math.max(0,Math.min(FLOW.length-1,FLOW.indexOf(step)+delta))];}
+export const obstructionTypes=Object.freeze({radweg:["Blockierter Radweg","Der Radweg war durch das angeführte Fahrzeug blockiert."],streifen:["Blockierter Radfahrstreifen","Der Radfahrstreifen war durch das angeführte Fahrzeug blockiert."],sonstiges:["Verkehrsbehinderung",""]});
+export function draftMail(data,name){
+ const base=composeReport({...data,description:data.description||obstructionTypes[data.obstruction]?.[1]||""});
+ const kind=obstructionTypes[data.obstruction]||obstructionTypes.sonstiges;
+ const body=base.body.replace("Sachverhalt:\n","Sachverhalt:\n"+(kind[1]&&data.description!==kind[1]?kind[1]+"\n\n":"")).replace("\n\nMit freundlichen Grüßen","\n\n"+(data.photos?.length===1?"Ein entsprechendes Beweisfoto befindet sich im Anhang.":"Entsprechende Beweisfotos befinden sich im Anhang.")+"\n\nMit freundlichen Grüßen");
+ return {subject:(kind[0]+" – "+data.plate.trim().toUpperCase()).slice(0,120),body:body+"\n\n"+name+"\n\nErstellt mit Radweg frei!"};
+}
+export function finalMail(data,name){const auto=draftMail(data,name);if(!data.mailDraft)return auto;const {subject,body}=data.mailDraft;if(typeof subject!=="string"||!subject.trim()||subject.length>120||/[\r\n]/.test(subject)||typeof body!=="string"||!body.trim()||body.length>20000)throw Error("Bitte gültigen Betreff und Nachricht eingeben.");return {subject,body};}

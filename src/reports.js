@@ -34,16 +34,16 @@ if(req.method==="POST"&&photo==="send"){
  let config,data,mail,ids,message,messageId=crypto.randomUUID();
  try{
   config=mailConfig(env);const request=await req.json();if(request.confirm!==true||request.revision!==record.revision)throw Error("Bitte aktuelle Meldung ausdrücklich bestätigen.");
-  data=JSON.parse(record.data);({mail,ids}=validateReport(data));
+  data=JSON.parse(record.data);({mail,ids}=validateReport(data,user.name));
   const attachments=[];let total=0;
   for(const imageId of ids){const obj=await env.MEDIA.get("reports/"+user.id+"/"+id+"/"+imageId);if(!obj||obj.httpMetadata?.contentType!=="image/jpeg")throw Error("Versandbild fehlt oder ist noch nicht synchronisiert.");total+=obj.size;if(total>14000000)throw Error("E-Mail überschreitet 19 MB.");attachments.push(new Uint8Array(await obj.arrayBuffer()));}
-  message=makeMessage({from:config.from,replyTo:user.email,subject:mail.subject,body:mail.body+"\n"+user.name,attachments,id:messageId});
+  message=makeMessage({from:config.from,displayName:user.name+" – Radweg frei!",replyTo:user.email,subject:mail.subject,body:mail.body,attachments,id:messageId});
  }catch(e){return json({error:e.message},400);}
  const now=Date.now();
  const lock=await q("INSERT INTO report_mail_attempts(report_id,user_id,revision,message_id,state,created,updated) SELECT id,user_id,revision,?,'sending',?,? FROM reports WHERE id=? AND user_id=? AND revision=? AND status='draft' AND NOT EXISTS(SELECT 1 FROM discarded_reports WHERE id=?) ON CONFLICT(report_id) DO UPDATE SET revision=excluded.revision,message_id=excluded.message_id,state='sending',updated=excluded.updated WHERE report_mail_attempts.state='failed'",messageId,now,now,id,user.id,record.revision,id).run();
  if(lock.meta.changes!==1)return json({error:"Entwurf geändert oder Versand bereits begonnen."},409);
  try{await smtpSend(connect,config,message);}catch(e){await q("UPDATE report_mail_attempts SET state=?,updated=? WHERE report_id=? AND message_id=?",e.uncertain?"uncertain":"failed",Date.now(),id,messageId).run();return json({error:e.message},503);}
- const sentAt=Date.now();data.mail={mode:"test",to:TEST_ADDRESS,replyTo:user.email,messageId:"<"+messageId+"@stein.fun>",sentAt,subject:"[TEST] "+mail.subject,body:mail.body+"\n"+user.name};
+ const sentAt=Date.now();data.mail={mode:"test",to:TEST_ADDRESS,replyTo:user.email,messageId:"<"+messageId+"@stein.fun>",sentAt,subject:"[TEST] "+mail.subject,body:mail.body};
  await db.batch([q("UPDATE report_mail_attempts SET state='sent',updated=? WHERE report_id=? AND message_id=?",sentAt,id,messageId),q("UPDATE reports SET status='sent',data=?,updated=?,revision=revision+1 WHERE id=? AND user_id=? AND status='draft'",JSON.stringify(data),sentAt,id,user.id)]);
  return json({ok:true,status:"sent",revision:record.revision+1,data});
 }
