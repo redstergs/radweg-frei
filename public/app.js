@@ -119,7 +119,7 @@ async function buildExports(r){
 window.radwegBeforeLogout=async()=>{await queue;const rows=(await local("getAll")).filter(x=>x.owner===user?.id);if(rows.some(x=>x.dirty||x.pending?.length))throw Error("Noch nicht synchronisierte Vorfälle. Bitte zuerst Internetverbindung herstellen.");for(const r of rows)await local("delete",r.owner+":"+r.id);};
 
 const prefillJobs=new Map(),recognitionJobs=new Map();
-function showPrefill(r,key,value){if(record!==r||$("wizard").hidden)return;const node=$("step-body").querySelector('[data-field="'+key+'"]');if(!node)return;if(node.matches("input,select,textarea")){if(document.activeElement!==node)node.value=value;}else node.textContent=value;}
+function showPrefill(r,key,value){if(record!==r||$("wizard").hidden)return;const node=$("step-body").querySelector('[data-field="'+key+'"]');if(!node)return;if(node.matches("input,select,textarea")){if(document.activeElement!==node||(!node.value&&!r.data.manualFields?.[key]))node.value=value;}else node.textContent=value;}
 async function prefillAddress(r){
  if(!r||r.discarding||user?.id!==r.owner||!navigator.onLine||r.data.address||r.data.manualFields?.address||r.data.locationSource!=="EXIF"||!Number.isFinite(r.data.lat)||!Number.isFinite(r.data.lon))return;
  if(prefillJobs.has(r.id))return prefillJobs.get(r.id);
@@ -172,7 +172,7 @@ async function recognize(r,explicit=false,debug=false){
  stage="Antwortauswertung";
  const suggestions={};for(const key of ["plate","make","vehicle","model","color"]){if(typeof result[key]==="string"&&result[key])suggestions[key]=result[key];}
  const diag=result.diagnostic||{format:Object.keys(suggestions).length?"parsed":"unrecognized",recognized:{plate:!!suggestions.plate,make:!!suggestions.make,vehicle:!!suggestions.vehicle,model:!!suggestions.model,color:!!suggestions.color}};
- for(const key of ["plate","make","vehicle","model","color"]){if(suggestions[key]&&!r.data.vehicleConfirmed&&!r.data.manualFields?.[key]&&(!r.data[key]||key==="vehicle"&&r.data[key]==="PKW")){r.data[key]=suggestions[key];showPrefill(r,key,suggestions[key]);}}
+ for(const key of ["plate","make","vehicle","model","color"]){if(suggestions[key]&&!r.data.manualFields?.[key]&&(!r.data[key]||!r.data.vehicleConfirmed&&key==="vehicle"&&r.data[key]==="PKW")){r.data[key]=suggestions[key];showPrefill(r,key,suggestions[key]);}}
  recognitionStatus(r,{stage:"success",format:diag.format,recognized:diag.recognized,suggestions,message:Object.keys(suggestions).length?"Bitte erkannte Angaben am Foto prüfen.":"Keine sicheren Fahrzeugangaben erkannt."});
  await save(r);
  }catch(e){if(!r.discarding&&user?.id===r.owner){recognitionStatus(r,{stage:"error",message:stage+": "+(e.message||"Unbekannter Fehler")+(e.status?" (HTTP "+e.status+")":"")});await save(r).catch(error);}}finally{recognitionJobs.delete(r.id);}})();recognitionJobs.set(r.id,job);return job;

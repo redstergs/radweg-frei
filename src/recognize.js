@@ -34,14 +34,34 @@ export function proseVehicle(response){
  if(!plates.length&&!make)return null;
  return {plate:plates[0]||"",make,vehicle,model,color};
 }
+export function labeledVehicle(response){
+ const text=typeof response==="string"?response:response?.response??response?.choices?.[0]?.message?.content;
+ if(typeof text!=="string"||text.length>6000)return null;
+ if(/\b(?:multiple vehicles|two vehicles|several vehicles|not sure|uncertain|possibly|might be|cannot identify|can't identify)\b/i.test(text))return null;
+ const keys={"plate number":"plate","registration plate number":"plate","registration number":"plate","registration plate":"plate","license plate":"plate","license plate number":"plate","licence plate":"plate","licence plate number":"plate","number plate":"plate","kennzeichen":"plate","plate":"plate","make":"make","manufacturer":"make","brand":"make","automarke":"make","vehicle type":"vehicle","vehicle":"vehicle","fahrzeugtyp":"vehicle","model":"model","modell":"model","color":"color","colour":"color","farbe":"color"};
+ const out={},conflicts=new Set();
+ for(const line of text.split(/\r?\n/)){
+  const clean=line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,"").replace(/\*\*|__|\x60/g,"").trim();
+  const match=clean.match(/^([a-zA-Z ]{2,32})\s*:\s*(.{1,100})$/);
+  if(!match)continue;
+  const key=keys[match[1].trim().toLowerCase()];if(!key)continue;
+  const value=match[2].trim().replace(/^["“']|["”']$/g,"").trim();
+  if(Object.hasOwn(out,key)&&out[key].toLowerCase()!==value.toLowerCase())conflicts.add(key);
+  else out[key]=value;
+ }
+ for(const key of conflicts)delete out[key];
+ if(conflicts.has("plate")||(!out.plate&&!out.make))return null;
+ return out;
+}
 export function parseVehicle(response){
- const raw=responseObject(response)||proseVehicle(response);if(!raw)return {};
+ const raw=responseObject(response)||labeledVehicle(response)||proseVehicle(response);if(!raw)return {};
  const p=raw.plate??raw.license_plate,m=raw.make??raw.brand,v=raw.vehicle??raw.vehicle_type;
  const plate=typeof p==="string"?p.toUpperCase().replace(/[: -]+/g," ").trim():"",make=typeof m==="string"?m.trim():"";
- const unknown=/^(?:UNKNOWN|UNREADABLE|N\/A|NONE|NULL|UNBEKANNT|NICHT ERKENNBAR|NOT VISIBLE)$/i;
+ const unknown=/^(?:UNKNOWN|UNREADABLE|N\/A|NONE|NULL|UNBEKANNT|NICHT ERKENNBAR|NOT VISIBLE|NOT SPECIFIED|NOT STATED|NOT PROVIDED|NOT AVAILABLE|NOT IDENTIFIED|UNDETERMINED|UNSPECIFIED|NICHT ANGEGEBEN)$/i;
  const categories={pkw:"PKW",car:"PKW",taxi:"Taxi",lieferwagen:"Lieferwagen",van:"Lieferwagen",lkw:"LKW",truck:"LKW",sonstiges:"Sonstiges",other:"Sonstiges"};
- const optional={};for(const key of ["model","color"]){const val=raw[key];if(typeof val==="string"&&val.trim()&&!unknown.test(val.trim())&&/^[\p{L}\p{N} .&-]{1,50}$/u.test(val.trim()))optional[key]=val.trim();}
- return {...optional,plate:!unknown.test(plate)&&/^[A-Z0-9ÄÖÜ][A-Z0-9ÄÖÜ -]{1,14}$/.test(plate)&&/\d/.test(plate)?plate:"",make:!unknown.test(make)&&/^[\p{L}\p{N} .&-]{1,40}$/u.test(make)?make:"",vehicle:typeof v==="string"?categories[v.trim().toLowerCase()]||"":""};
+ const colors={white:"Weiß",black:"Schwarz",silver:"Silber",grey:"Grau",gray:"Grau",blue:"Blau",red:"Rot",green:"Grün",yellow:"Gelb",orange:"Orange",brown:"Braun",beige:"Beige"};
+ const optional={};for(const key of ["model","color"]){const val=raw[key];if(typeof val==="string"&&val.trim()&&!unknown.test(val.trim())&&/^[\p{L}\p{N} .&-]{1,50}$/u.test(val.trim()))optional[key]=key==="color"?(colors[val.trim().toLowerCase()]||val.trim()):val.trim();}
+ return {...optional,plate:!unknown.test(plate)&&/^[A-Z0-9ÄÖÜ][A-Z0-9ÄÖÜ -]{1,14}$/.test(plate)&&/\d/.test(plate)?plate:"",make:!unknown.test(make)&&/^[\p{L}\p{N} .&-]{1,40}$/u.test(make)?make:"",vehicle:typeof v==="string"?categories[v.trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/,"")]||"":""};
 }
 export const MODEL="@cf/meta/llama-3.2-11b-vision-instruct";
 export function recognitionError(error){
