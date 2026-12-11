@@ -7,3 +7,5 @@
 .address-matches:empty{display:none}.address-matches{border:1px solid var(--border);border-radius:10px;padding:4px;max-height:230px;overflow:auto}.address-matches button{margin:2px 0;text-align:left;border:0}
 #recognition-status{display:block;margin:8px 0}
 .incident-option{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px}.incident-option input{width:auto;flex:none}.map-locate{align-self:flex-end;width:44px;min-height:44px;font-size:24px;padding:0}
+
+.photo-editor{border:1px solid var(--border);padding:10px;border-radius:12px;margin:12px 0}.photo-editor-viewport{overflow:auto;max-height:65vh;overscroll-behavior:contain;background:#777;border-radius:8px}.photo-editor-viewport canvas{display:block;max-width:none!important;margin:0;touch-action:none}.photo-editor-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.photo-editor-tools button{font-size:.76rem;padding:8px 2px;min-height:44px}.photo-editor-tools button[aria-pressed=true]{background:var(--primary);color:#202124;border-color:#a47700}.photo-editor input[type=range]{padding:4px}.photo-editor small{display:block;margin:6px 0}
