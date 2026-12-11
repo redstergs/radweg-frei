@@ -1,11 +1,11 @@
 {
   "name": "radweg-frei",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "npm run prepare-assets && node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js && node --check src/reports.js && node --check public/sw.js && node --check public/metadata.js && node --check public/session.js && node --check public/main.js && node --check src/geocode.js",
+    "check": "npm run prepare-assets && node --check public/app.js && node --check public/core.js && node --check src/worker.js && node --check src/auth.js && node --check public/auth.js && node --check src/reports.js && node --check public/sw.js && node --check public/metadata.js && node --check public/session.js && node --check public/main.js && node --check src/geocode.js && node --check src/recognize.js",
     "dev": "npm run prepare-assets && wrangler dev",
     "prepare-assets": "node scripts/prepare-assets.mjs"
   },

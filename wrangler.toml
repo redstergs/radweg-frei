@@ -20,3 +20,6 @@ migrations_dir = "migrations"
 binding = "MEDIA"
 bucket_name = "radweg-frei-media"
 jurisdiction = "eu"
+
+[ai]
+binding = "AI"

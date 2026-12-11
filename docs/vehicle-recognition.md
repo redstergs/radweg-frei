@@ -1,0 +1,2 @@
+# Vehicle recognition 0.1.5
+Automatic address lookup starts after capture if EXIF coordinates exist and does not overwrite manual input. Optional vehicle recognition via Cloudflare Workers AI requires explicit per-device opt-in and model license acceptance by the operator. Resized JPEG without EXIF is sent to AI; visible people and other plates can remain in the image. No assumption of EU-only processing. Test with synthetic images first. Results are suggestions only, no automatic sending. Live inference, data protection review and browser integration remain to be verified.

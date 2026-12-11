@@ -1,3 +1,4 @@
+import {recognizeVehicle} from "./recognize.js";
 import {reverseVienna} from "./geocode.js";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,"0")).join("");
@@ -9,6 +10,7 @@ const db=env.DB,q=(sql,...args)=>db.prepare(sql).bind(...args),one=(sql,...args)
 const user=await one("SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>? AND u.active=1",await hash(token),Date.now());if(!user)return json({error:"Anmeldung erforderlich"},401);if(req.method==="PUT"&&req.headers.get("X-Radweg-Owner")!==user.id)return json({error:"Benutzer gewechselt"},403);
 if(req.method==="GET"&&url.pathname==="/api/reports/geocode"){const lat=Number(url.searchParams.get("lat")),lon=Number(url.searchParams.get("lon"));if(!url.searchParams.has("lat")||!url.searchParams.has("lon")||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return json({error:"Ungültige Koordinaten"},400);try{const result=await reverseVienna(lat,lon);return result?json(result):json({error:"Keine Wiener Adresse gefunden. Bitte manuell eingeben."},404);}catch{return json({error:"Wiener Adressdienst derzeit nicht erreichbar. Bitte manuell eingeben."},503);}}
 
+if(req.method==="POST"&&url.pathname==="/api/reports/recognize"){if(req.headers.get("Origin")!==env.APP_ORIGIN||req.headers.get("X-Radweg-Owner")!==user.id)return json({error:"Nicht erlaubt"},403);if(!env.AI)return json({error:"Fahrzeugerkennung nicht aktiviert"},503);if(req.headers.get("Content-Type")!=="image/jpeg"||Number(req.headers.get("Content-Length"))>2000000)return json({error:"Ungültiges Foto"},400);const bytes=await req.arrayBuffer();if(bytes.byteLength>2000000||bytes.byteLength<4||new DataView(bytes).getUint16(0)!==0xffd8)return json({error:"Ungültiges Foto"},400);try{return json(await recognizeVehicle(env.AI,bytes));}catch{return json({error:"Fahrzeugerkennung derzeit nicht verfügbar"},503);}}
 const p=url.pathname.slice("/api/reports/".length).split("/");const id=p[0],photo=p[1];
 if(req.method==="GET"&&id==="list"){const r=await q("SELECT id,updated,revision,data,status FROM reports WHERE user_id=? ORDER BY updated DESC",user.id).all();return json({reports:r.results.map(x=>({...x,data:JSON.parse(x.data)}))});}
 if(!validId(id))return json({error:"Ungültige ID"},400);
