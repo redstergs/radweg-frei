@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {readPhotoMetadata} from "../public/metadata.js";
+test("import GPS independently of date",async()=>{const result=await readPhotoMetadata(new Blob([new Uint8Array(16)]),{parse:async()=>({}),gps:async()=>({latitude:48.2,longitude:16.4})});assert.deepEqual(result,{lat:48.2,lon:16.4});});
+test("no GPS is not invented",async()=>assert.deepEqual(await readPhotoMetadata(new Blob([new Uint8Array(16)]),{parse:async()=>({}),gps:async()=>null}),{}));
