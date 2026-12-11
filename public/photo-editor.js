@@ -29,3 +29,15 @@ export function paintPhoto(canvas,source,masks=[],crop=FULL,{outline=false,overl
  return area;
 }
 export function pointInCrop(p,crop){return {x:crop.x+clamp(p.x)*crop.w,y:crop.y+clamp(p.y)*crop.h};}
+
+/** A zoomed view is a crop in original-image coordinates. Preserve the focal point while zooming. */
+export function zoomCrop(crop,scale,focus={x:.5,y:.5},destination=focus){
+ const q=normalizedRect(crop)||FULL;
+ if(!Number.isFinite(scale)||scale<=0)return q;
+ const factor=Math.max(Math.max(q.w,q.h),Math.min(Math.min(q.w,q.h)*4,scale));
+ // Bound each dimension independently so an older, non-uniform crop can be zoomed out safely.
+ const w=Math.min(1,q.w/factor),h=Math.min(1,q.h/factor);
+ const bound=(v,size)=>Math.max(0,Math.min(1-size,v));
+ return {x:bound(q.x+q.w*clamp(focus.x)-w*clamp(destination.x),w),y:bound(q.y+q.h*clamp(focus.y)-h*clamp(destination.y),h),w,h};
+}
+export function panCrop(crop,dx,dy){const q=normalizedRect(crop)||FULL;return {...q,x:Math.max(0,Math.min(1-q.w,q.x-dx*q.w)),y:Math.max(0,Math.min(1-q.h,q.y-dy*q.h))};}
