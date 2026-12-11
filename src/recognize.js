@@ -24,8 +24,7 @@ export function proseVehicle(response){
  const plates=[...new Set(matches.map(m=>m[1].toUpperCase().replace(/[: -]+/g," ").trim()))];
  if(plates.length>1)return null;
  const brands=["Mercedes-Benz","Volkswagen","Land Rover","Alfa Romeo","Range Rover","Škoda","Skoda","BMW","Audi","Ford","Toyota","Renault","Peugeot","Citroën","Citroen","Fiat","Opel","Hyundai","Kia","Nissan","Honda","Mazda","Volvo","Tesla","Dacia","Seat","Cupra","Suzuki","Mitsubishi","Porsche","MAN","Iveco","Scania","VW"];
- const escaped=brands.map(x=>x.replace(/[.*+?^$|[\]\\]/g,"\\export function parseVehicle(response){
- const raw=responseObject(response);if(!raw)return {};")).join("|");
+ const escaped=brands.join("|");
  const description=text.match(new RegExp("\\b(?:target vehicle is|vehicle is|vehicle appears as|car is)\\s+(?:an?\\s+|the\\s+)?(?:(white|black|silver|grey|gray|blue|red|green|yellow|orange|brown|beige)\\s+)?("+escaped+")(?=\\s|[,.;]|$)(?:\\s+([A-Za-z0-9-]+(?:\\s+[A-Za-z0-9-]+){0,2}))?","i"));
  const make=description?brands.find(b=>b.toLowerCase()===description[2].toLowerCase())||"":"";
  const model=description?.[3]?.split(/\s+(?:with|and|which|that|bearing|has|is)\b/i)[0]?.replace(/^(?:with|and|which|that|bearing|has|is)$/i,"")||"";
