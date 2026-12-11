@@ -1,0 +1,1 @@
+CREATE TABLE reports(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,updated INTEGER NOT NULL,revision INTEGER NOT NULL DEFAULT 0,data TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','sent'))); CREATE INDEX reports_owner ON reports(user_id,updated);
