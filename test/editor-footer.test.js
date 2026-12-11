@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+test("finish action follows editor content in fixed footer",()=>{const a=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");assert.match(a,/const controller=editor\(body,id\);const footer=el\("div","",dialog\);footer.className="editor-footer";const finish=button\(footer,"Fertig"/);assert.match(a,/if\(await controller.finish\(\)\)dialog.close\(\)/);});
