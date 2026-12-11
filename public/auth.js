@@ -17,7 +17,7 @@ else{action(buttons,u.active?"Deaktivieren":"Aktivieren",()=>change("update-user
 }}
 $("login-button").addEventListener("click",run(async()=>{if(!PublicKeyCredential.parseRequestOptionsFromJSON)throw Error("Browser unterstützt Passkeys nicht.");const {id,options}=await api("login-options",{email:$("email").value});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});await api("login-verify",{id,response:c.toJSON()});await refresh();}));
 $("register-button").addEventListener("click",run(()=>register()));$("add-key").addEventListener("click",run(()=>register(true)));
-$("logout").addEventListener("click",run(async()=>{await api("logout",{});location.reload();}));
+$("logout").addEventListener("click",run(async()=>{await api("logout",{});window.dispatchEvent(new CustomEvent("radweg-auth",{detail:null}));location.reload();}));
 $("new-user").addEventListener("submit",run(async()=>{await api("create-user",{name:$("new-name").value,email:$("new-email").value,role:$("new-role").value});$("new-user").reset();await list();}));
 $("copy-invite").addEventListener("click",run(async()=>{await navigator.clipboard.writeText(inviteLink);status("Einladungslink kopiert.");}));
 run(refresh)();
