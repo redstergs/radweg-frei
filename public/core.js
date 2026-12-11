@@ -17,6 +17,8 @@ export function draftMail(data,name){
  const base=composeReport({...data,description:data.description||obstructionTypes[data.obstruction]?.[1]||""});
  const kind=obstructionTypes[data.obstruction]||obstructionTypes.sonstiges;
  const body=base.body.replace("Sachverhalt:\n","Sachverhalt:\n"+(kind[1]&&data.description!==kind[1]?kind[1]+"\n\n":"")).replace("\n\nMit freundlichen Grüßen","\n\n"+(data.photos?.length===1?"Ein entsprechendes Beweisfoto befindet sich im Anhang.":"Entsprechende Beweisfotos befinden sich im Anhang.")+"\n\nMit freundlichen Grüßen");
- return {subject:(kind[0]+" – "+data.plate.trim().toUpperCase()).slice(0,120),body:body+"\n\n"+name+"\n\nErstellt mit Radweg frei!"};
+ return {subject:(kind[0]+" – "+data.plate.trim().toUpperCase()).slice(0,120),body:body.replace("Tatzeit: ","Tatzeit: "+weekdayVienna(data.date)+", ")+"\n\n"+name+"\n\nErstellt mit Radweg frei!"};
 }
 export function finalMail(data,name){const auto=draftMail(data,name);if(!data.mailDraft)return auto;const {subject,body}=data.mailDraft;if(typeof subject!=="string"||!subject.trim()||subject.length>120||/[\r\n]/.test(subject)||typeof body!=="string"||!body.trim()||body.length>20000)throw Error("Bitte gültigen Betreff und Nachricht eingeben.");return {subject,body};}
+
+export function weekdayVienna(value){const m=/^(\d{4})-(\d{2})-(\d{2})T/.exec(value||"");if(!m)return "";const d=new Date(m[1]+"-"+m[2]+"-"+m[3]+"T12:00:00Z");if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==m[1]+"-"+m[2]+"-"+m[3])return "";return new Intl.DateTimeFormat("de-AT",{weekday:"long",timeZone:"Europe/Vienna"}).format(d);}
