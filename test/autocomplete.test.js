@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import {viennaSuggestions} from "../src/geocode.js";import {diagnosticCode,testVision} from "../src/recognize.js";
+const feature={geometry:{type:"Point",coordinates:[16.4,48.2]},properties:{Adresse:"Maria-Lassnig-Straße 1",StreetName:"Maria-Lassnig-Straße",PostalCode:1100}};
+test("street suggestions deduplicate without selecting a random house",()=>assert.deepEqual(viennaSuggestions({features:[feature,feature]},"Maria-"),[{address:"Maria-Lassnig-Straße",kind:"street"}]));
+test("house number query returns coordinates",()=>assert.deepEqual(viennaSuggestions({features:[feature]},"Maria-Lassnig-Straße 1"),[{address:"Maria-Lassnig-Straße 1, 1100 Wien",lat:48.2,lon:16.4,kind:"address"}]));
+test("diagnostics exclude provider text",()=>assert.equal(diagnosticCode({message:"error 500 private details"}),"500"));
+test("vision test uses messages",async()=>assert.equal(await testVision({run:async(_,args)=>{assert.ok(args.messages);return {response:"white"};}},"data:image/png;base64,abc"),true));
