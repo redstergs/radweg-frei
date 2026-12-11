@@ -1,11 +1,11 @@
 import {session} from "./session.js";
 import {composeReport} from "./core.js";
 import {exif,viennaTime} from "./metadata.js";
-const $=id=>document.getElementById(id);let user=null,record=null,queue=Promise.resolve(),records=[],step=0,urls=[];
+const $=id=>document.getElementById(id);let user=null,record=null,queue=Promise.resolve(),records=[],step=0,urls=[],activeMap=null;
 const steps=["Neuer Vorfall","Tatort und Tatzeit","Fahrzeug","Hergang","Fotos prüfen","Meldung prüfen"];
 const error=e=>{$("flow-status").textContent=e.message||String(e);};
 const run=fn=>async e=>{e?.preventDefault();try{await fn();}catch(e){error(e);}};
-function page(id){for(const url of urls)URL.revokeObjectURL(url);urls=[];for(const x of document.querySelectorAll("[data-page]"))x.hidden=x.id!==id;}
+function page(id){if(activeMap){activeMap.remove();activeMap=null;}for(const url of urls)URL.revokeObjectURL(url);urls=[];for(const x of document.querySelectorAll("[data-page]"))x.hidden=x.id!==id;}
 function el(tag,text,parent){const x=document.createElement(tag);if(text)x.textContent=text;parent?.append(x);return x;}
 function button(parent,text,fn){const b=el("button",text,parent);b.type="button";b.addEventListener("click",run(fn));return b;}
 function field(parent,label,key,type="text"){const l=el("label",label,parent),x=el(type==="textarea"?"textarea":"input","",l);if(type!=="textarea")x.type=type;x.value=record.data[key]||"";x.addEventListener("input",()=>{record.data[key]=x.value;save().catch(error);});return x;}
@@ -36,7 +36,7 @@ function photoURL(id){const p=record.pending.find(x=>x.id===id);if(!p)return "/a
 function photos(parent){for(const id of record.data.photos){const img=el("img","",parent);img.className="photo-preview";img.src=photoURL(id);img.alt="Beweisfoto";}}
 function render(){page("wizard");$("step-title").textContent=steps[step];const root=$("step-body");root.replaceChildren();$("back").disabled=step===0;$("next").hidden=step===0||step===5;
 if(step===0){photos(root);if(record.data.date)el("p",record.data.date.replace("T"," · "),root);if(Number.isFinite(record.data.lat))el("p","GPS aus Foto verfügbar",root);const i=el("input","",root);i.type="file";i.accept="image/*";i.multiple=true;i.hidden=true;i.onchange=run(async()=>{await addPhotos([...i.files]);render();});button(root,"Weiteres Foto",()=>i.click());button(root,"Jetzt melden",async()=>{step=1;await save();render();});button(root,"Für später",home);}
-if(step===1){field(root,"Tatzeit (Wien)","date","datetime-local");field(root,"Tatort","address");if(record.data.dateSource==="EXIF")el("small","Aufnahmezeit aus EXIF – bitte bestätigen.",root);button(root,"Aktuelle Uhrzeit übernehmen",async()=>{record.data.date=viennaTime();record.data.dateSource="manuell";await save();render();});map(root);}
+if(step===1){field(root,"Tatzeit (Wien)","date","datetime-local");const addressInput=field(root,"Tatort","address");if(record.data.dateSource==="EXIF")el("small","Aufnahmezeit aus EXIF – bitte bestätigen.",root);button(root,"Aktuelle Uhrzeit übernehmen",async()=>{record.data.date=viennaTime();record.data.dateSource="manuell";await save();render();});map(root,addressInput);}
 if(step===2){field(root,"Kennzeichen","plate");const l=el("label","Fahrzeugtyp",root),s=el("select","",l);for(const v of ["PKW","Taxi","Lieferwagen","LKW","Sonstiges"]){const o=el("option",v,s);o.value=v;}s.value=record.data.vehicle;s.onchange=()=>{record.data.vehicle=s.value;save().catch(error);};}
 if(step===3)field(root,"Hergang","description","textarea");
 if(step===4){for(const id of record.data.photos)editor(root,id);const l=el("label","",root),c=el("input","",l);c.type="checkbox";c.checked=!!record.data.privacyChecked;l.append(" Personen und fremde Kennzeichen geprüft");c.onchange=()=>{record.data.privacyChecked=c.checked;save().catch(error);};}
@@ -46,15 +46,24 @@ session.subscribe(async account=>{user=account;if(!user){record=null;records=[];
 $("camera-button").onclick=()=>{if(user?.id)$("camera-input").click();};$("gallery-button").onclick=()=>{if(user?.id)$("gallery-input").click();};for(const id of ["camera-input","gallery-input"])$(id).onchange=run(async()=>{await capture([...$(id).files]);$(id).value="";});
 $("home-button").onclick=run(home);$("menu-button").onclick=()=>page("menu");$("app-settings-button").onclick=()=>page("app-settings");$("user-settings-button").onclick=()=>page("user-settings");$("admin-button").onclick=()=>{if(user?.role==="admin")page("admin-page");};$("open-button").onclick=run(async()=>{await refresh();list(false);});$("history-button").onclick=run(async()=>{await refresh();list(true);});$("close").onclick=run(home);$("back").onclick=run(async()=>{if(step>0)step--;await save();render();});$("next").onclick=run(async()=>{if(step===1&&(!record.data.date||!record.data.address.trim()))throw Error("Tatzeit und Adresse bitte bestätigen.");if(step===2&&!record.data.plate.trim())throw Error("Kennzeichen eingeben.");if(step===3&&!record.data.description.trim())throw Error("Hergang beschreiben.");if(step===4){if(!record.data.privacyChecked)throw Error("Bitte Fotos auf Datenschutz prüfen.");await buildExports(record);await save();}if(step<5)step++;await save();render();});
 window.addEventListener("online",()=>{if(user)retry().catch(error);});async function retry(){await queue;for(const r of (await local("getAll")).filter(x=>x.owner===user.id&&x.dirty)){if(record?.id===r.id)await sync(record);else await sync(r);}await refresh();}if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(error);
-function map(root){
- const d=record.data,lat=Number.isFinite(d.lat)?d.lat:48.2082,lon=Number.isFinite(d.lon)?d.lon:16.3738,z=17,n=2**z,tx=(lon+180)/360*n,ty=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
- const wrap=el("div","",root);wrap.className="map";const cx=Math.floor(tx),cy=Math.floor(ty);
- for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const im=el("img","",wrap);im.src="https://tile.openstreetmap.org/"+z+"/"+(cx+x)+"/"+(cy+y)+".png";im.alt="";im.draggable=false;im.style.left=((x+1)*256)+"px";im.style.top=((y+1)*256)+"px";}
- const marker=el("span","📍",wrap);marker.className="map-marker";const place=(x,y)=>{marker.style.left=x+"px";marker.style.top=y+"px";};place((tx-cx+1)*256,(ty-cy+1)*256);wrap.scrollLeft=256;wrap.scrollTop=256;
- const select=e=>{const b=wrap.getBoundingClientRect(),x=e.clientX-b.left+wrap.scrollLeft,y=e.clientY-b.top+wrap.scrollTop;place(x,y);const xx=cx-1+x/256,yy=cy-1+y/256;d.lon=xx/n*360-180;d.lat=Math.atan(Math.sinh(Math.PI*(1-2*yy/n)))*180/Math.PI;d.locationConfirmed=true;save().catch(error);};wrap.addEventListener("click",select);
- el("small","© OpenStreetMap-Mitwirkende · Position antippen, Karte scrollen. Adresse manuell eingeben.",root);
- const a=el("a","Kartendaten",root);a.href="https://www.openstreetmap.org/copyright";a.target="_blank";a.rel="noopener noreferrer";
- button(root,"Adresse aus Kartenposition ermitteln",async()=>{if(!Number.isFinite(d.lat))throw Error("Bitte Tatort markieren.");if(!confirm("Koordinaten zur Adressermittlung an den Kartendienst übermitteln?"))return;const result=await api("geocode?lat="+d.lat+"&lon="+d.lon);d.address=result.address;await save();render();});
+function map(root,addressInput){
+ const d=record.data,ownerRecord=record,hasPosition=Number.isFinite(d.lat)&&Number.isFinite(d.lon)&&Math.abs(d.lat)<=85&&Math.abs(d.lon)<=180;
+ const hint=el("small",hasPosition?"Tatort auf der Karte prüfen. Marker verschieben oder Karte antippen.":"Keine GPS-Daten vorhanden. Bitte Tatort auf der Karte markieren.",root);
+ const wrap=el("div","",root);wrap.className="incident-map";wrap.setAttribute("aria-label","Interaktive Tatortkarte");
+ const feedback=el("p","",root);feedback.setAttribute("role","status");feedback.className="map-feedback";
+ const L=globalThis.L;
+ if(!L){feedback.textContent="Karte konnte nicht geladen werden. Adresse bitte manuell eingeben.";return;}
+ const m=activeMap=L.map(wrap,{zoomControl:true,attributionControl:true,scrollWheelZoom:false}).setView(hasPosition?[d.lat,d.lon]:[48.2082,16.3738],hasPosition?18:13);
+ const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende',referrerPolicy:"strict-origin-when-cross-origin"}).addTo(m);
+ tiles.on("tileerror",()=>{feedback.textContent="Kartendaten derzeit nicht erreichbar. Adresse kann manuell eingegeben werden.";});
+ tiles.on("load",()=>{if(feedback.textContent.startsWith("Kartendaten"))feedback.textContent="";});
+ const icon=L.divIcon({className:"incident-pin",html:'<span></span>',iconSize:[32,40],iconAnchor:[16,38]});let marker=null;
+ function place(latlng,changed=true){if(record!==ownerRecord||activeMap!==m)return;if(!marker){marker=L.marker(latlng,{draggable:true,icon,title:"Tatort verschieben"}).addTo(m);marker.on("dragend",()=>place(marker.getLatLng()));}else marker.setLatLng(latlng);if(changed){d.lat=latlng.lat;d.lon=latlng.lng;d.locationConfirmed=true;d.addressNeedsReview=!!d.address;hint.textContent="Tatort markiert. Adresse überprüfen.";if(d.addressNeedsReview)feedback.textContent="Die bisherige Adresse bitte mit der neuen Position abgleichen.";save().catch(error);}}
+ if(hasPosition)place(L.latLng(d.lat,d.lon),false);
+ m.on("click",e=>place(e.latlng));
+ requestAnimationFrame(()=>{if(activeMap===m)m.invalidateSize();});
+ button(root,"Aktuellen Standort verwenden",async()=>{if(!navigator.geolocation)throw Error("Standortbestimmung nicht verfügbar.");feedback.textContent="Standort wird ermittelt …";try{const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:12000,maximumAge:0}));if(record!==ownerRecord||activeMap!==m)return;const ll=L.latLng(p.coords.latitude,p.coords.longitude);m.setView(ll,18);place(ll);feedback.textContent="Aktueller Standort übernommen (Genauigkeit ca. "+Math.round(p.coords.accuracy)+" m). Bitte Tatort prüfen.";}catch{if(activeMap===m)feedback.textContent="Standort nicht verfügbar. Tatort auf der Karte wählen.";}}).className="secondary";
+ const lookup=button(root,"Adresse aus Kartenposition ermitteln",async()=>{if(!Number.isFinite(d.lat)||!Number.isFinite(d.lon))throw Error("Bitte zuerst Tatort markieren.");if(!confirm("Koordinaten zur Adressermittlung an den Kartendienst übermitteln?"))return;const lat=d.lat,lon=d.lon;lookup.disabled=true;feedback.textContent="Adresse wird ermittelt …";try{const result=await api("geocode?lat="+lat+"&lon="+lon);if(record!==ownerRecord||activeMap!==m||d.lat!==lat||d.lon!==lon)return;d.address=result.address;d.addressNeedsReview=false;addressInput.value=result.address;await save();feedback.textContent="Adresse übernommen. Bitte prüfen.";}catch(e){if(activeMap===m)feedback.textContent=e.message;}finally{lookup.disabled=false;}});lookup.className="secondary";
 }
 function editor(root,id){
  const item=el("div","",root),canvas=el("canvas","",item),ctx=canvas.getContext("2d");let base=null,start=null,masks=[...(record.data.masks?.[id]||[])],mode="pixel";const im=new Image();im.onload=()=>{base=im;const s=Math.min(1,1800/Math.max(im.width,im.height));canvas.width=Math.max(1,Math.round(im.width*s));canvas.height=Math.max(1,Math.round(im.height*s));draw();};im.src=photoURL(id);
