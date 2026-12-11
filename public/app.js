@@ -1,4 +1,4 @@
-import {FULL,rectangle,normalizedRect,moveCrop,paintPhoto,pointInCrop,zoomCrop,panCrop} from "./photo-editor.js";
+import {FULL,rectangle,normalizedRect,moveCrop,paintPhoto,pointInCrop,zoomCrop,panCrop,toggleMaskTool} from "./photo-editor.js";
 import {session} from "./session.js";
 import {composeReport,incidentOptions,incidentDescription,outsideViennaBounds,FLOW,adjacentStep,obstructionTypes,draftMail,finalMail,weekdayVienna} from "./core.js";
 import {readPhotoMetadata,viennaTime} from "./metadata.js";
@@ -103,15 +103,15 @@ function editor(root,id){
  let masks=structuredClone(d.masks?.[id]||[]),crop=normalizedRect(d.crops?.[id])||{...FULL},history=structuredClone(d.photoUndo?.[id]||[]);
  const im=new Image(),row=el("div","",item);row.className="photo-editor-tools";
  const controls=[];
- for(const [key,label] of [["hand","✋ Verschieben"],["pixel","▦ Verpixeln"],["cover","■ Abdecken"]]){
-  const b=button(row,label,()=>{mode=key;drag=null;temporary=null;controls.forEach(([k,x])=>x.setAttribute("aria-pressed",String(k===mode)));draw();});b.className="secondary";controls.push([key,b]);
+ for(const [key,label] of [["pixel","▦ Verpixeln"],["cover","■ Abdecken"]]){
+  const b=button(row,label,()=>{if(pointers.size||drag||gesture)return;mode=toggleMaskTool(mode,key);drag=null;temporary=null;controls.forEach(([k,x])=>x.setAttribute("aria-pressed",String(k===mode)));draw();});b.className="secondary";controls.push([key,b]);
  }
- controls[0][1].setAttribute("aria-pressed","true");for(const [,b] of controls.slice(1))b.setAttribute("aria-pressed","false");
+ for(const [,b] of controls)b.setAttribute("aria-pressed","false");
  const undo=button(row,"↶ Rückgängig",()=>{const previous=history.pop();if(!previous)return;masks=previous.masks;crop=previous.crop;commit();});undo.className="secondary";undo.disabled=!history.length;
  const zoomLabel=el("label","Zoom",item),slider=el("input","",zoomLabel);slider.type="range";slider.min="1";slider.max="4";slider.step=".05";
  const hint=el("small","Der sichtbare Bildausschnitt wird mit Fertig übernommen.",item);
  function remember(){history.push({masks:structuredClone(masks),crop:{...crop}});if(history.length>30)history.shift();}
- function draw(){if(!base)return;const all=temporary?[...masks,temporary]:masks;paintPhoto(canvas,base,all,crop);slider.value=String(1/Math.max(crop.w,crop.h));hint.textContent=mode==="hand"?"Zoomen und verschieben – der sichtbare Ausschnitt wird übernommen.":mode==="pixel"?"Bereich aufziehen. Für sichere Anonymisierung besser abdecken.":"Bereich aufziehen, um ihn vollständig abzudecken.";}
+ function draw(){if(!base)return;const all=temporary?[...masks,temporary]:masks;paintPhoto(canvas,base,all,crop);slider.value=String(1/Math.max(crop.w,crop.h));hint.textContent=mode==="hand"?"Mit einem Finger verschieben, mit zwei Fingern zoomen. Der sichtbare Ausschnitt wird übernommen.":mode==="pixel"?"Bereich aufziehen. Erneut auf Verpixeln tippen, um das Werkzeug auszuschalten. Für sichere Anonymisierung besser abdecken.":"Bereich aufziehen, um ihn abzudecken. Erneut auf Abdecken tippen, um das Werkzeug auszuschalten.";}
  function redraw(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw();});}
  function commit(){changed=true;undo.disabled=!history.length;draw();}
  function relative(e){const bounds=canvas.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-bounds.left)/bounds.width)),y:Math.max(0,Math.min(1,(e.clientY-bounds.top)/bounds.height))};}
