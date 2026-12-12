@@ -1,29 +1,32 @@
 import {composeReport,outsideViennaBounds,finalMail} from "../public/core.js";
-export const TEST_ADDRESS="p@stein.fun",MAX_MAIL_BYTES=19000000;
+export const TEST_ADDRESS="p@stein.fun",MA67_ADDRESS="rechtsmittel@ma67.wien.gv.at",MAX_MAIL_BYTES=19000000;
 const encoder=new TextEncoder();
 const safeAddress=s=>typeof s==="string"&&/^[A-Za-z0-9.!#$%&'*+/=?^_{}|~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(s)&&s.length<=254;
-export function mailConfig(env){
+export function mailConfig(env,{forceTest=false,cc}={}){
+ const mode=forceTest?"test":env.MAIL_MODE;
  const invalid=[];
- if(env.MAIL_MODE!=="test")invalid.push("MAIL_MODE");
+ if(!["test","production"].includes(mode))invalid.push("MAIL_MODE");
  if(!safeAddress(env.SMTP_USER))invalid.push("SMTP_USER");
  if(!safeAddress(env.MAIL_FROM)||env.MAIL_FROM!==env.SMTP_USER)invalid.push("MAIL_FROM");
  if(env.MAIL_TEST_RECIPIENT!==TEST_ADDRESS)invalid.push("MAIL_TEST_RECIPIENT");
  if(String(env.SMTP_PORT)!=="465")invalid.push("SMTP_PORT");
  if(!env.SMTP_HOST||!/^[a-zA-Z0-9.-]+$/.test(env.SMTP_HOST))invalid.push("SMTP_HOST");
  if(!env.SMTP_PASSWORD)invalid.push("SMTP_PASSWORD");
- if(invalid.length)throw Error("Testversand nicht konfiguriert: "+invalid.join(", "));
- return {host:env.SMTP_HOST,port:465,user:env.SMTP_USER,password:env.SMTP_PASSWORD,from:env.MAIL_FROM,to:TEST_ADDRESS};
+ if(mode==="production"&&(!safeAddress(cc)||cc.toLowerCase()===MA67_ADDRESS))invalid.push("CC");
+ if(invalid.length)throw Error("Mailversand nicht konfiguriert: "+invalid.join(", "));
+ return {host:env.SMTP_HOST,port:465,user:env.SMTP_USER,password:env.SMTP_PASSWORD,from:env.MAIL_FROM,to:mode==="production"?MA67_ADDRESS:TEST_ADDRESS,mode,cc:mode==="production"?cc:undefined};
 }
 function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);}
 const encoded=s=>"=?UTF-8?B?"+b64(encoder.encode(s))+"?=";
 const lines=s=>s.match(/.{1,76}/g)?.join("\r\n")||"";
-export function makeMessage({from,displayName='Radweg frei!',replyTo,subject,body,attachments=[],id,date=new Date()}){
+export function makeMessage({from,displayName='Radweg frei!',replyTo,subject,body,attachments=[],id,date=new Date(),mode="test",cc}){
  if(!safeAddress(from)||!safeAddress(replyTo)||!/^[a-z0-9-]{36}$/.test(id))throw Error("Ungültige Maildaten.");
  if(typeof subject!=="string"||subject.length>120||/[\r\n]/.test(subject))throw Error("Ungültiger Betreff.");
+ if(!["test","production"].includes(mode)||mode==="production"&&(!safeAddress(cc)||cc!==replyTo||cc.toLowerCase()===MA67_ADDRESS))throw Error("Ungültige Versanddaten.");
  const boundary="radweg-"+id;
- const headers=["From: "+encoded(String(displayName).slice(0,140))+" <"+from+">","To: "+TEST_ADDRESS,"Reply-To: "+replyTo,"Subject: "+encoded("[TEST] "+subject),"Date: "+date.toUTCString(),"Message-ID: <"+id+"@stein.fun>","MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"'];
+ const headers=["From: "+encoded(String(displayName).slice(0,140))+" <"+from+">","To: "+(mode==="production"?MA67_ADDRESS:TEST_ADDRESS),...(mode==="production"?["Cc: "+cc]:[]),"Reply-To: "+replyTo,"Subject: "+encoded((mode==="test"?"[TEST] ":"")+subject),"Date: "+date.toUTCString(),"Message-ID: <"+id+"@stein.fun>","MIME-Version: 1.0",'Content-Type: multipart/mixed; boundary="'+boundary+'"'];
  const parts=[headers.join("\r\n"),"", "--"+boundary,"Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",lines(b64(encoder.encode(body)))];
- for(const [i,bytes] of attachments.entries()){if(!(bytes instanceof Uint8Array)||bytes.length<4||bytes[0]!==255||bytes[1]!==216)throw Error("Ungültiges Versandbild.");parts.push("--"+boundary,'Content-Type: image/jpeg; name="Beweisfoto_'+(i+1)+'.jpg"','Content-Disposition: attachment; filename="Beweisfoto_'+(i+1)+'.jpg"',"Content-Transfer-Encoding: base64","",lines(b64(bytes)));}
+ for(const [i,bytes] of attachments.entries()){if(!(bytes instanceof Uint8Array)||bytes.length<4||bytes[0]!==255||bytes[1]!==216)throw Error("Ungültiges Versandbild.");parts.push("--"+boundary,'Content-Type: image/jpeg; name="Dokumentation_'+(i+1)+'.jpg"','Content-Disposition: attachment; filename="Dokumentation_'+(i+1)+'.jpg"',"Content-Transfer-Encoding: base64","",lines(b64(bytes)));}
  parts.push("--"+boundary+"--","");
  const message=parts.join("\r\n");if(encoder.encode(message).length>MAX_MAIL_BYTES)throw Error("E-Mail überschreitet 19 MB.");return message;
 }
@@ -43,13 +46,13 @@ export async function smtpSend(connect,config,message){
  async function send(s){await deadline(writer.write(encoder.encode(s)));}
  async function command(s,codes){await send(s+"\r\n");return expect(codes);}
  try{
- if(!safeAddress(config.from)||!safeAddress(config.user)||config.to!==TEST_ADDRESS)throw Error("config");
+ if(!safeAddress(config.from)||!safeAddress(config.user)||(config.mode==="production"?(config.to!==MA67_ADDRESS||!safeAddress(config.cc)||config.cc.toLowerCase()===MA67_ADDRESS):(config.to!==TEST_ADDRESS||config.cc)))throw Error("config");
  socket=connect({hostname:config.host,port:config.port},{secureTransport:"on",allowHalfOpen:false});await deadline(socket.opened);reader=socket.readable.getReader();writer=socket.writable.getWriter();
  phase="SMTP-Begrüßung";await expect([220]);phase="EHLO";const capabilities=await command("EHLO radweg.stein.fun",[250]);const methods=capabilities.filter(x=>/^AUTH(?:[ =]|$)/i.test(x)).join(" ").toUpperCase().split(/[ =]+/);
  if(methods.includes("PLAIN")){phase="AUTH PLAIN";await command("AUTH PLAIN "+b64(encoder.encode("\0"+config.user+"\0"+config.password)),[235]);}
  else if(methods.includes("LOGIN")){phase="AUTH LOGIN";await command("AUTH LOGIN",[334]);await command(b64(encoder.encode(config.user)),[334]);await command(b64(encoder.encode(config.password)),[235]);}
  else{phase="AUTH (keine unterstützte Methode)";throw Error("auth");}
- phase="MAIL FROM";await command("MAIL FROM:<"+config.from+">",[250]);phase="RCPT TO";await command("RCPT TO:<"+TEST_ADDRESS+">",[250,251]);phase="DATA";await command("DATA",[354]);phase="Annahme";await send(message.replace(/(^|\r\n)\./g,"$1..").replace(/\r\n$/,"")+"\r\n.\r\n");await expect([250]);accepted=true;return {accepted:true};
+ phase="MAIL FROM";await command("MAIL FROM:<"+config.from+">",[250]);phase="RCPT TO";await command("RCPT TO:<"+config.to+">",[250,251]);if(config.mode==="production"){phase="RCPT TO (CC)";await command("RCPT TO:<"+config.cc+">",[250,251]);}phase="DATA";await command("DATA",[354]);phase="Annahme";await send(message.replace(/(^|\r\n)\./g,"$1..").replace(/\r\n$/,"")+"\r\n.\r\n");await expect([250]);accepted=true;return {accepted:true};
  }catch(cause){const uncertain=phase==="Annahme";const detail=Number.isInteger(cause.smtpCode)?" (SMTP "+cause.smtpCode+")":cause.message==="timeout"?" (Zeitüberschreitung)":"";const e=Error("SMTP: "+phase+detail+(uncertain?" – Annahme unklar, nicht erneut senden.":" – fehlgeschlagen."));e.uncertain=uncertain;throw e;}
  finally{try{if(accepted)await send("QUIT\r\n");}catch{}try{await socket?.close();}catch{}}
 }
