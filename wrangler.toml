@@ -6,6 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 APP_ORIGIN = "https://radweg.stein.fun"
 MAIL_MODE = "test"
+MAIL_SAFETY_WARNING = "on"
 SMTP_PORT = "465"
 SMTP_USER = "p@skiandbike.eu"
 MAIL_FROM = "p@skiandbike.eu"
