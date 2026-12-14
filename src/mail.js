@@ -46,7 +46,7 @@ export async function smtpSend(connect,config,message){
  async function send(s){await deadline(writer.write(encoder.encode(s)));}
  async function command(s,codes){await send(s+"\r\n");return expect(codes);}
  try{
- if(!safeAddress(config.from)||!safeAddress(config.user)||(config.mode==="production"?(config.to!==MA67_ADDRESS||!safeAddress(config.cc)||config.cc.toLowerCase()===MA67_ADDRESS):(config.to!==TEST_ADDRESS||config.cc)))throw Error("config");
+ if(!safeAddress(config.from)||!safeAddress(config.user)||(config.mode==="account"?(!safeAddress(config.to)||config.to.toLowerCase()===MA67_ADDRESS||config.cc):config.mode==="production"?(config.to!==MA67_ADDRESS||!safeAddress(config.cc)||config.cc.toLowerCase()===MA67_ADDRESS):(config.to!==TEST_ADDRESS||config.cc)))throw Error("config");
  socket=connect({hostname:config.host,port:config.port},{secureTransport:"on",allowHalfOpen:false});await deadline(socket.opened);reader=socket.readable.getReader();writer=socket.writable.getWriter();
  phase="SMTP-Begrüßung";await expect([220]);phase="EHLO";const capabilities=await command("EHLO radweg.stein.fun",[250]);const methods=capabilities.filter(x=>/^AUTH(?:[ =]|$)/i.test(x)).join(" ").toUpperCase().split(/[ =]+/);
  if(methods.includes("PLAIN")){phase="AUTH PLAIN";await command("AUTH PLAIN "+b64(encoder.encode("\0"+config.user+"\0"+config.password)),[235]);}
@@ -55,4 +55,10 @@ export async function smtpSend(connect,config,message){
  phase="MAIL FROM";await command("MAIL FROM:<"+config.from+">",[250]);phase="RCPT TO";await command("RCPT TO:<"+config.to+">",[250,251]);if(config.mode==="production"){phase="RCPT TO (CC)";await command("RCPT TO:<"+config.cc+">",[250,251]);}phase="DATA";await command("DATA",[354]);phase="Annahme";await send(message.replace(/(^|\r\n)\./g,"$1..").replace(/\r\n$/,"")+"\r\n.\r\n");await expect([250]);accepted=true;return {accepted:true};
  }catch(cause){const uncertain=phase==="Annahme";const detail=Number.isInteger(cause.smtpCode)?" (SMTP "+cause.smtpCode+")":cause.message==="timeout"?" (Zeitüberschreitung)":"";const e=Error("SMTP: "+phase+detail+(uncertain?" – Annahme unklar, nicht erneut senden.":" – fehlgeschlagen."));e.uncertain=uncertain;throw e;}
  finally{try{if(accepted)await send("QUIT\r\n");}catch{}try{await socket?.close();}catch{}}
+}
+
+export function makeAccountMessage({from,to,id,subject,text,html,logo,date=new Date()}){
+ if(!safeAddress(from)||!safeAddress(to)||to.toLowerCase()===MA67_ADDRESS||!/^[a-f0-9-]{36}$/.test(id)||/[\r\n]/.test(subject)||subject.length>120)throw Error("Ungültige Kontomail.");
+ const outer="related-"+id,alt="alternative-"+id,enc=s=>lines(b64(encoder.encode(s)));
+ return ["From: "+encoded("Radweg frei!")+" <"+from+">","To: "+to,"Reply-To: "+from,"Subject: "+encoded(subject),"Date: "+date.toUTCString(),"Message-ID: <"+id+"@stein.fun>","MIME-Version: 1.0",'Content-Type: multipart/related; boundary="'+outer+'"',"","--"+outer,'Content-Type: multipart/alternative; boundary="'+alt+'"',"","--"+alt,"Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",enc(text),"--"+alt,"Content-Type: text/html; charset=UTF-8","Content-Transfer-Encoding: base64","",enc(html),"--"+alt+"--","--"+outer,"Content-Type: image/svg+xml","Content-ID: <radweg-logo>","Content-Disposition: inline","Content-Transfer-Encoding: base64","",enc(logo),"--"+outer+"--",""].join("\r\n");
 }

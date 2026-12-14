@@ -37,3 +37,13 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-seri
 .incident-option{text-decoration:none}.incident-option:has(input:checked){border-color:#a47700}.ma67-contact,.ma67-menu-contact{font-size:.85rem;color:var(--ink)}.ma67-contact a,.ma67-menu-contact{color:inherit}.ma67-menu-contact{display:block;margin:12px 0}.ma67-contact{margin:20px 0 0}
 
 .delivery-settings{border-top:1px solid var(--border);margin-top:20px;padding-top:12px}.delivery-settings small{display:block;margin-top:8px}
+
+/* Persistent wizard controls, independent of the height of the current step. */
+.in-wizard{--wizard-footer-height:calc(76px + env(safe-area-inset-bottom,0px));}
+.in-wizard #wizard{padding-bottom:var(--wizard-footer-height);}
+.in-wizard #wizard-actions{position:fixed;inset:auto 0 0;z-index:810;box-sizing:border-box;min-height:var(--wizard-footer-height);padding:10px max(16px,calc((100% - 648px)/2)) calc(12px + env(safe-area-inset-bottom,0px));align-items:center;background:var(--surface);box-shadow:0 -4px 18px #00000012;border-top:1px solid var(--border);}
+.in-wizard #wizard-actions button{min-height:52px;margin:0;}
+.in-wizard #wizard-actions:has(>button:not([hidden])){display:flex;}
+.in-wizard #wizard-actions:not(:has(>button:not([hidden]))){display:none;}
+.in-wizard #step-body :is(input,textarea,select,button){scroll-margin-bottom:calc(var(--wizard-footer-height) + 16px);}
+html:has(body.in-wizard){scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));}
